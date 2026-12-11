@@ -20,11 +20,9 @@ const { pc, prev, next } = Astro.props;
       {pc.slug && <span class="pc-slug">{pc.slug}</span>}
       {pc.name}
     </h1>
-    <p class="pc-meta">
-      <SystemChip system={pc.system} />
-    </p>
     {(pc.sheetUrl || pc.imgCredit) && (
       <p class="pc-links">
+        {pc.system} / 
         {pc.sheetUrl && (
           <a href={pc.sheetUrl} target="_blank" rel="noopener">キャラクターシート</a>
         )}
