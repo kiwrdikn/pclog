@@ -1,4 +1,8 @@
-# Cloudflare Pages 設定
+# Cloudflare Pages / Workers 静的アセット設定
 name = "pclog"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-12-01"
+
+# Workers としてデプロイする場合の静的アセット配信
+[assets]
+directory = "./dist"
