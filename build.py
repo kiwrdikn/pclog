@@ -259,10 +259,16 @@ def main():
         if idx < len(pcs) - 1:
             n = pcs[idx + 1]
             prev_next.append(f'<a class="next" href="{n["_id"][-8:]}.html">{html.escape(n["_name"])} →</a>')
-        body = f"""<header class="site-header">
-  <a class="site-title" href="../index.html">PClog</a>
-  <nav><a href="../index.html#pc">PC一覧</a><a href="../index.html#scenario">シナリオ</a><a href="../index.html#rulebooks">ルルブ</a></nav>
-</header>
+        body = f"""<aside class="site-sidebar">
+  <a class="site-title" href="../index.html">PC<span>log</span></a>
+  <p class="site-subtitle">Character Gallery</p>
+  <nav>
+    <a href="../index.html#pc">Gallery</a>
+    <a href="../index.html#scenario">Scenario</a>
+    <a href="../index.html#rulebooks">Rulebooks</a>
+  </nav>
+</aside>
+<div class="page">
 <main class="pc-page">
   <p class="back-link"><a href="../index.html#pc">← PC一覧へ戻る</a></p>
   <h1>{html.escape(pc["_name"])}</h1>
@@ -274,7 +280,8 @@ def main():
   {scenario_html}
   <nav class="prev-next">{''.join(prev_next)}</nav>
 </main>
-<footer class="site-footer">PClog — だいこんのTRPGキャラ置き場</footer>"""
+<footer class="site-footer">PClog — だいこんのTRPGキャラ置き場</footer>
+</div>"""
         (ROOT / pc["_file"]).write_text(
             page_shell(f'{pc["_name"]} | PClog', body, prefix="../"), encoding="utf-8")
 
@@ -301,8 +308,10 @@ def main():
         cards.append(f"""<li class="pc-card" data-system="{html.escape(pc.get('System') or '', quote=True)}" data-search="{html.escape(search_text, quote=True)}">
   <a href="{pc['_file']}">
     <span class="pc-thumb">{thumb}</span>
-    <span class="pc-card-name">{html.escape(pc['_name'])}</span>
-    <span class="pc-card-meta">{system_chip(pc.get('System'))}</span>
+    <span class="pc-card-overlay">
+      <span class="pc-card-name">{html.escape(pc['_name'])}</span>
+      <span class="pc-card-meta">{system_chip(pc.get('System'))}</span>
+    </span>
   </a>
 </li>""")
 
@@ -343,13 +352,20 @@ def main():
                        '<ul class="rulebook-list">' + "".join(items) + "</ul>")
 
     today = datetime.date.today().isoformat()
-    body = f"""<header class="site-header">
-  <a class="site-title" href="index.html">PClog</a>
-  <nav><a href="#pc">PC一覧</a><a href="#scenario">シナリオ</a><a href="#rulebooks">ルルブ</a></nav>
-</header>
+    body = f"""<aside class="site-sidebar">
+  <a class="site-title" href="index.html">PC<span>log</span></a>
+  <p class="site-subtitle">Character Gallery</p>
+  <nav>
+    <a href="#pc">Gallery</a>
+    <a href="#scenario">Scenario</a>
+    <a href="#rulebooks">Rulebooks</a>
+  </nav>
+</aside>
+<div class="page">
 <main>
   <section class="hero">
-    <h1>PClog</h1>
+    <p class="hero-eyebrow">TRPG CHARACTER GALLERY</p>
+    <h1>あの時、遊んだ<br><span>キャラクター</span>たち。</h1>
     <p>だいこんが昔作ったキャラの一覧とかをメインにTRPG周りの諸々まとめです</p>
     <p class="hero-note">キャラクタの詳細ページではシナリオのネタバレに配慮していないので見るときは気をつけてください、とくにCoCとかN◎VAとかインセインとか</p>
   </section>
@@ -386,6 +402,7 @@ def main():
 <footer class="site-footer">
   PClog — Notion から生成（最終生成 {today}）
 </footer>
+</div>
 <script src="assets/js/filter.js"></script>"""
     (ROOT / "index.html").write_text(page_shell("PClog", body), encoding="utf-8")
     print(f"built: index + {len(pcs)} character pages")
