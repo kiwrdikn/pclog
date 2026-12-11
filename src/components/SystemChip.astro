@@ -1,0 +1,7 @@
+---
+import { SYSTEM_COLORS } from '../lib/data.js';
+const { system } = Astro.props;
+---
+{system && (
+  <span class="system-chip" style={`--chip:${SYSTEM_COLORS[system] ?? '#888'}`}>{system}</span>
+)}

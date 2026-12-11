@@ -1,55 +1,92 @@
-# PClog（静的サイト版）
+# PClog
 
 Notion「PClog」ページ（https://app.notion.com/p/PClog-4b415fc212ba459e9fae85bd6b817a71）を
-元データにして生成する静的サイト。GitHub に push して Netlify でホスティングする想定。
+元データに、Astro で生成する静的サイト。GitHub → Netlify でホスティングする。
 
-## 構成
+更新は Notion 側を書き換えて Netlify で再デプロイするだけ。
+ビルド時に Notion 公式APIから最新データと画像を取得するので、
+コンテンツ更新に GitHub への push は不要。
+
+## テンプレート構成
 
 ```
-index.html                  トップ（PC一覧 / シナリオ / ルルブ）※生成物
-characters/<id末尾8桁>.html キャラ詳細ページ ※生成物
-assets/
-  scss/style.scss           スタイルの原本（手で直すのはここ）
-  css/style.css             sass のコンパイル結果 ※生成物
-  js/filter.js              PC一覧の絞り込み・検索（素のJS）
-  images/                   最適化済み画像 ※生成物
-                           （webp を base64 埋め込みした SVG。GitHub push が
-                            テキストのみ対応のためバイナリ回避）
-fetch.py                    Notion から source/ へ生データ取得
-build.py                    source/ から HTML と画像を生成
-source/                     Notion 取得データと画像原本（git 管理外）
-netlify.toml                Netlify 設定（CSS コンパイル + 公開ディレクトリ）
+src/
+  pages/
+    index.astro              トップ（ヒーロー / PC一覧 / シナリオ / ルルブ）
+    characters/[id].astro    キャラ詳細（URLはNotionページID末尾8桁）
+  layouts/
+    Layout.astro             全ページ共通の骨格（サイドバー + 本文 + フッター）
+  components/
+    Sidebar.astro            左固定サイドバー
+    PcCard.astro             PC一覧のギャラリーカード
+    ScenarioList.astro       シナリオ一覧（links=false でリンクなし）
+    RulebookList.astro       ルルブ一覧
+    NotionBlocks.astro       Notionブロックの再帰レンダラ
+                             （段落/見出し/リスト/トグル/画像/カラム/引用/区切り線）
+    RichText.astro           リッチテキスト断片（太字・斜体・リンク・改行）
+    SystemChip.astro         システム名の小さなラベル
+  styles/
+    style.scss               スタイル原本（色はカスタムプロパティに集約）
+  lib/
+    data.js                  生成JSONの読み込みとシステム色・グループ化ヘルパー
+  data/                      ※生成物（git管理外）
+    pcs.json / played.json / own.json / rulebooks.json
+scripts/
+  fetch-notion.mjs           Notion取得 → src/data/*.json + public/images/ 生成
+public/
+  images/                    ※生成物（git管理外）最適化済みwebpとサムネイル
+astro.config.mjs
+netlify.toml                 ビルドコマンドと公開ディレクトリ（dist）
+.env.example                 環境変数の見本
 ```
 
-## 更新のしかた（半自動）
+見た目を直すときは `src/styles/style.scss`、
+HTML構造を直すときは `src/pages/` と `src/components/` の `.astro` ファイルを編集する。
+`.astro` はほぼHTMLそのままに、frontmatter（`---` で囲んだ部分）に
+JavaScript/TypeScriptを書ける形式。
 
-Notion 側を書き換えたら、Muse に「PClog 更新して」と頼む。
-やっていることはこの3ステップ:
+## データの流れ
+
+```
+Notion（PClog配下の3データベース）
+  │  scripts/fetch-notion.mjs が公式APIで取得
+  │  - PClist: Published チェック済みのみ、作成日時降順
+  │  - scenario: プレイ済 = 一般公開 かつ Character 紐付けあり
+  │              自作 = status が「大根の自作」
+  │  - 手持ちルルブ一覧: プレイ状況順
+  │  - キャラ詳細ページのブロックと画像も取得し、画像は webp 化
+  ▼
+src/data/*.json + public/images/
+  │  Astro がテンプレートに流し込んで静的HTML化
+  ▼
+dist/ → Netlify で公開
+```
+
+`Slug` プロパティは二つ名として詳細ページに表示（PC一覧では非表示、検索対象には残す）。
+キャラ詳細のURLは名前ではなくNotionページID末尾8桁なので、名前を変えてもURLは変わらない。
+
+## セットアップ（初回のみ）
+
+1. https://www.notion.so/my-integrations でインテグレーションを作成し、トークンを発行
+2. Notion の PClog ページで、そのインテグレーションを共有（配下のDBにも権限が伝播する）
+3. トークンを環境変数 `NOTION_TOKEN` に設定
+   - Netlify: Site settings → Environment variables
+   - ローカル: `.env.example` をコピーして `.env` を作り、値を書く
+     （`.env` は git 管理外。トークンをリポジトリに入れない）
+
+## ローカル開発
 
 ```sh
-python3 fetch.py     # Notion の公開ビュー経由で取得（Published のPCだけ等）
-python3 build.py     # HTML 生成 + 画像最適化（SVG 化）
-npm run build:css    # SCSS -> CSS
+npm install
+npm run dev     # Notion取得 + 開発サーバー
+npm run build   # Notion取得 + dist/ へ静的生成
 ```
 
-生成物をコミットして push すれば Netlify が自動デプロイする。
-（Netlify 側でも CSS はコンパイルするので、style.scss だけ直した場合は
-push するだけで反映される）
+`NOTION_TOKEN` が無い環境では、`source/` に取得済みJSONがある場合のみ
+そちらから生成するフォールバックが働く（通常は使わない）。
 
-## データの扱い
+## 更新のしかた
 
-- PC は PClist の公開ビュー（`Published` チェック済み・作成日時降順）そのまま。
-  非公開PCはサイトに出ない。
-- プレイ済シナリオは「一般公開シナリオ かつ Character 紐付けあり」のビュー、
-  自作シナリオは `status = 大根の自作` のビュー。Notion 側の見え方と揃えてある。
-- キャラ詳細の本文・画像・トグル・カラムレイアウトは Notion ページから変換。
-- 画像クレジットは `imgTxt` / `imgUrl` プロパティ、キャラシリンクは `URL` プロパティ。
-- `Slug` プロパティは二つ名として表示（URL には使っていない。
-  ページ名は Notion ページID末尾8桁で、名前を変えても URL が変わらない）。
-
-## デザインを直したいとき
-
-- 見た目: `assets/scss/style.scss` を編集して `npm run build:css`
-  （`npm run watch:css` で監視コンパイルもできる）
-- HTML の構造: `build.py` のテンプレート部分を編集して再生成。
-  生成された HTML を直接直しても、次の再生成で消えるので注意。
+- コンテンツ: Notion を書き換えて、Netlify で再デプロイ
+  （Deploys → Trigger deploy、または Deploy Hook を叩く）
+- デザイン/構造: このリポジトリを編集して push → Netlify が自動デプロイ

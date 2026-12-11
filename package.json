@@ -1,11 +1,17 @@
 {
   "name": "pclog",
   "private": true,
+  "type": "module",
   "scripts": {
-    "build:css": "sass --no-source-map assets/scss/style.scss assets/css/style.css",
-    "watch:css": "sass --no-source-map --watch assets/scss/style.scss assets/css/style.css"
+    "fetch": "node scripts/fetch-notion.mjs",
+    "dev": "node scripts/fetch-notion.mjs && astro dev",
+    "build": "node scripts/fetch-notion.mjs && astro build",
+    "preview": "astro preview"
   },
-  "devDependencies": {
-    "sass": "^1.80.0"
+  "dependencies": {
+    "@notionhq/client": "^5.35.0",
+    "astro": "^7.5.0",
+    "sass": "^1.80.0",
+    "sharp": "^0.35.6"
   }
 }

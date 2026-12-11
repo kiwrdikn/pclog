@@ -1,0 +1,19 @@
+---
+// PC一覧のギャラリーカード。画像に名前とシステムを重ねる。
+import SystemChip from './SystemChip.astro';
+const { pc } = Astro.props;
+const searchText = [pc.name, pc.slug, pc.system].filter(Boolean).join(' ');
+---
+<li class="pc-card" data-system={pc.system} data-search={searchText}>
+  <a href={`/characters/${pc.fileId}/`}>
+    <span class="pc-thumb">
+      {pc.thumb
+        ? <img src={pc.thumb} alt="" loading="lazy" />
+        : <span class="pc-thumb-placeholder">{pc.name.slice(0, 1)}</span>}
+    </span>
+    <span class="pc-card-overlay">
+      <span class="pc-card-name">{pc.name}</span>
+      <span class="pc-card-meta"><SystemChip system={pc.system} /></span>
+    </span>
+  </a>
+</li>

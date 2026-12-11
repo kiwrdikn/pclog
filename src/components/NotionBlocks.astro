@@ -1,0 +1,51 @@
+---
+// Notion ブロック（正規化済み）の再帰レンダラ。
+// 対応: 段落 / 見出し / リスト / トグル / 画像 / カラム / 引用 / 区切り線
+import RichText from './RichText.astro';
+const { blocks = [] } = Astro.props;
+---
+{blocks.map((block) => {
+  switch (block.type) {
+    case 'paragraph':
+      return <p><RichText rich={block.rich} /></p>;
+    case 'quote':
+      return <blockquote><RichText rich={block.rich} /></blockquote>;
+    case 'heading': {
+      const Tag = `h${Math.min(block.level, 4)}`;
+      return <Tag><RichText rich={block.rich} /></Tag>;
+    }
+    case 'list':
+      return (
+        <ul>
+          {block.items.map((item) => <li><RichText rich={item} /></li>)}
+        </ul>
+      );
+    case 'toggle':
+      return (
+        <details class="toggle">
+          <summary>{block.summary}</summary>
+          <Astro.self blocks={block.children} />
+        </details>
+      );
+    case 'image':
+      return (
+        <figure class="pc-figure">
+          <img src={block.src} alt="" loading="lazy" />
+        </figure>
+      );
+    case 'columns':
+      return (
+        <div class="columns">
+          {block.columns.map((col) => (
+            <div class="column" style={`--ratio:${col.ratio}`}>
+              <Astro.self blocks={col.children} />
+            </div>
+          ))}
+        </div>
+      );
+    case 'divider':
+      return <hr />;
+    default:
+      return null;
+  }
+})}

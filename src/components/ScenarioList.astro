@@ -1,0 +1,23 @@
+---
+// シナリオ一覧。links=false のときはリンクを一切出さない（プレイ済シナリオ用）。
+const { scenarios, links = true } = Astro.props;
+---
+<ul class="scenario-list">
+  {scenarios.map((sc) => (
+    <li>
+      <span class="scenario-name">
+        {links && sc.url
+          ? <a href={sc.url} target="_blank" rel="noopener">{sc.name}</a>
+          : sc.name}
+      </span>
+      {sc.memo && <span class="scenario-memo">{sc.memo}</span>}
+      {links && sc.pcs.length > 0 && (
+        <span class="scenario-pcs">
+          {sc.pcs.map((pc, i) => (
+            <>{i > 0 && '、'}<a href={`/characters/${pc.fileId}/`}>{pc.name}</a></>
+          ))}
+        </span>
+      )}
+    </li>
+  ))}
+</ul>

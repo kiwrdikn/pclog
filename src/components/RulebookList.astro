@@ -1,0 +1,13 @@
+---
+const { rulebooks } = Astro.props;
+---
+<ul class="rulebook-list">
+  {rulebooks.map((rb) => (
+    <li>
+      <span class="rulebook-name">{rb.name}</span>
+      {rb.supplements.length > 0 && (
+        <span class="rulebook-supplements">{rb.supplements.join(' / ')}</span>
+      )}
+    </li>
+  ))}
+</ul>

@@ -1,0 +1,57 @@
+---
+// キャラ詳細ページ。URL は Notion ページID末尾8桁（名前を変えても変わらない）。
+import Layout from '../../layouts/Layout.astro';
+import SystemChip from '../../components/SystemChip.astro';
+import NotionBlocks from '../../components/NotionBlocks.astro';
+import { pcs } from '../../lib/data.js';
+
+export function getStaticPaths() {
+  return pcs.map((pc, index) => ({
+    params: { id: pc.fileId },
+    props: { pc, prev: pcs[index - 1] ?? null, next: pcs[index + 1] ?? null },
+  }));
+}
+const { pc, prev, next } = Astro.props;
+---
+<Layout title={`${pc.name} | PClog`}>
+  <main class="pc-page">
+    <p class="back-link"><a href="/#pc">← PC一覧へ戻る</a></p>
+    <h1>{pc.name}</h1>
+    <p class="pc-meta">
+      <SystemChip system={pc.system} />
+      {pc.slug && <span class="pc-slug">{pc.slug}</span>}
+    </p>
+    {(pc.sheetUrl || pc.imgCredit) && (
+      <p class="pc-links">
+        {pc.sheetUrl && (
+          <a href={pc.sheetUrl} target="_blank" rel="noopener">キャラクターシート</a>
+        )}
+        {pc.sheetUrl && pc.imgCredit && ' / '}
+        {pc.imgCredit && (
+          <span class="pc-credit">画像:{' '}
+            {pc.imgCreditUrl
+              ? <a href={pc.imgCreditUrl} target="_blank" rel="noopener">{pc.imgCredit}</a>
+              : pc.imgCredit}
+          </span>
+        )}
+      </p>
+    )}
+    <div class="pc-body">
+      <NotionBlocks blocks={pc.blocks} />
+    </div>
+    {pc.scenarios.length > 0 && (
+      <section class="pc-scenarios">
+        <h2>登場シナリオ</h2>
+        <ul>
+          {pc.scenarios.map((sc) => (
+            <li>{sc.name} <SystemChip system={sc.system} /></li>
+          ))}
+        </ul>
+      </section>
+    )}
+    <nav class="prev-next">
+      {prev && <a class="prev" href={`/characters/${prev.fileId}/`}>← {prev.name}</a>}
+      {next && <a class="next" href={`/characters/${next.fileId}/`}>{next.name} →</a>}
+    </nav>
+  </main>
+</Layout>

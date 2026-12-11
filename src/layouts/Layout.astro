@@ -1,0 +1,23 @@
+---
+// 全ページ共通の骨格。サイドバー + 本文エリア。
+import '../styles/style.scss';
+import Sidebar from '../components/Sidebar.astro';
+
+const { title } = Astro.props;
+---
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content="だいこんが昔作ったキャラの一覧とかをメインにTRPG周りの諸々まとめです" />
+</head>
+<body>
+  <Sidebar />
+  <div class="page">
+    <slot />
+    <footer class="site-footer">PClog — だいこんのTRPGキャラ置き場</footer>
+  </div>
+</body>
+</html>

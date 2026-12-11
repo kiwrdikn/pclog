@@ -1,0 +1,89 @@
+---
+// トップページ: ヒーロー / PC一覧 / プレイ済シナリオ / 自作シナリオ / ルルブ所持状況
+import Layout from '../layouts/Layout.astro';
+import PcCard from '../components/PcCard.astro';
+import ScenarioList from '../components/ScenarioList.astro';
+import RulebookList from '../components/RulebookList.astro';
+import { pcs, played, own, rulebooks, groupBy } from '../lib/data.js';
+
+const systems = [...new Set(pcs.map((pc) => pc.system).filter(Boolean))];
+const countBySystem = (s) => pcs.filter((pc) => pc.system === s).length;
+---
+<Layout title="PClog">
+  <main>
+    <section class="hero">
+      <p class="hero-eyebrow">TRPG CHARACTER GALLERY</p>
+      <h1>あの時、遊んだ<br /><span>キャラクター</span>たち。</h1>
+      <p>だいこんが昔作ったキャラの一覧とかをメインにTRPG周りの諸々まとめです</p>
+      <p class="hero-note">キャラクタの詳細ページではシナリオのネタバレに配慮していないので見るときは気をつけてください、とくにCoCとかN◎VAとかインセインとか</p>
+    </section>
+
+    <section id="pc" class="section">
+      <h2>PC一覧</h2>
+      <div class="pc-tools">
+        <label class="system-select"><span>システム</span>
+          <select id="pc-system">
+            <option value="">すべてのシステム（{pcs.length}）</option>
+            {systems.map((s) => (
+              <option value={s}>{s}（{countBySystem(s)}）</option>
+            ))}
+          </select>
+        </label>
+        <label class="search-box"><span>検索</span>
+          <input type="search" id="pc-search" placeholder="名前・二つ名・システム" />
+        </label>
+      </div>
+      <p class="pc-count"><span id="pc-count">{pcs.length}</span> 件</p>
+      <ul class="pc-grid">
+        {pcs.map((pc) => <PcCard pc={pc} />)}
+      </ul>
+      <p class="pc-empty" id="pc-empty" hidden>該当するPCがいないよ〜</p>
+    </section>
+
+    <section id="scenario" class="section">
+      <h2>プレイ済シナリオ</h2>
+      {groupBy(played, 'system').map(([system, rows]) => (
+        <>
+          <h3>{system}</h3>
+          <ScenarioList scenarios={rows} links={false} />
+        </>
+      ))}
+      <h2>自作シナリオ</h2>
+      <ScenarioList scenarios={own} />
+    </section>
+
+    <section id="rulebooks" class="section">
+      <h2>ルルブ所持状況</h2>
+      {groupBy(rulebooks, 'status').map(([status, rows]) => (
+        <>
+          <h3>{status}</h3>
+          <RulebookList rulebooks={rows} />
+        </>
+      ))}
+    </section>
+  </main>
+</Layout>
+
+<script>
+  // PC一覧のシステム絞り込み + テキスト検索
+  const systemSelect = document.getElementById('pc-system');
+  const search = document.getElementById('pc-search');
+  const cards = document.querySelectorAll('.pc-card');
+  const count = document.getElementById('pc-count');
+  const empty = document.getElementById('pc-empty');
+
+  function apply() {
+    const keyword = search.value.trim().toLowerCase();
+    let visible = 0;
+    cards.forEach((card) => {
+      const matchSystem = !systemSelect.value || card.dataset.system === systemSelect.value;
+      const matchKeyword = !keyword || card.dataset.search.toLowerCase().includes(keyword);
+      card.hidden = !(matchSystem && matchKeyword);
+      if (!card.hidden) visible++;
+    });
+    count.textContent = visible;
+    empty.hidden = visible !== 0;
+  }
+  systemSelect.addEventListener('change', apply);
+  search.addEventListener('input', apply);
+</script>

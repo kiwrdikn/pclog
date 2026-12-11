@@ -1,0 +1,13 @@
+---
+// Notion のリッチテキスト断片（{text, bold, italic, href} の配列）を描画する。
+const { rich = [] } = Astro.props;
+---
+{rich.map((r) => {
+  const text = r.text.split('\n').map((line, i) => (
+    <>{i > 0 && <br />}{line}</>
+  ));
+  const inner = r.bold ? <strong>{text}</strong> : r.italic ? <em>{text}</em> : text;
+  return r.href
+    ? <a href={r.href} target="_blank" rel="noopener">{inner}</a>
+    : inner;
+})}

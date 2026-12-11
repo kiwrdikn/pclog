@@ -1,0 +1,372 @@
+// Notion から PClog のデータを取ってきて src/data/*.json と public/images/ を生成する。
+//
+// 通常経路: NOTION_TOKEN（Notion インテグレーションのトークン）で公式APIを叩く。
+//   インテグレーションに PClog ページ（配下のDB含む）を共有しておくこと。
+// フォールバック: トークンが無く、source/ に取得済みJSONがある場合（Muse 環境）は
+//   そちらを変換する。Netlify / ローカル更新では通常経路が使われる。
+import { Client } from '@notionhq/client';
+import sharp from 'sharp';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const DATA_DIR = path.join(ROOT, 'src/data');
+const IMAGE_DIR = path.join(ROOT, 'public/images');
+
+// PClog ページに埋め込まれているデータソース（collection:// のID）
+const DATA_SOURCES = {
+  pclist: '7b847502-e492-46c6-ba44-467f8fd285ef',
+  scenario: '78d25668-34b8-4efc-a45b-eb25c3e32e9e',
+  rulebooks: '33741dc9-f3cb-4af6-8135-d99ef73b9326',
+};
+
+await fs.mkdir(DATA_DIR, { recursive: true });
+await fs.mkdir(path.join(IMAGE_DIR, 'thumbs'), { recursive: true });
+
+// ---------- 画像: ダウンロードして webp 化 ----------
+const imageJobs = new Map(); // 保存名 -> 取得元（URL か ローカルパス）
+function registerImage(name, source) {
+  if (!imageJobs.has(name)) imageJobs.set(name, source);
+  return {
+    src: `/images/${name}.webp`,
+    thumb: `/images/thumbs/${name}.webp`,
+  };
+}
+async function buildImages() {
+  let done = 0;
+  for (const [name, source] of imageJobs) {
+    const dest = path.join(IMAGE_DIR, `${name}.webp`);
+    const thumb = path.join(IMAGE_DIR, 'thumbs', `${name}.webp`);
+    try {
+      await fs.access(dest); await fs.access(thumb);
+      done++; continue; // 既にあるものは再利用
+    } catch { /* 生成する */ }
+    let input;
+    if (source.startsWith('http')) {
+      const res = await fetch(source);
+      if (!res.ok) { console.warn(`image fetch failed: ${name} ${res.status}`); continue; }
+      input = Buffer.from(await res.arrayBuffer());
+    } else {
+      try { input = await fs.readFile(source); }
+      catch { continue; } // 原本が無い画像はプレースホルダ表示になる
+    }
+    await sharp(input).resize({ width: 1200, withoutEnlargement: true })
+      .webp({ quality: 82 }).toFile(dest);
+    await sharp(input).resize({ width: 480, withoutEnlargement: true })
+      .webp({ quality: 82 }).toFile(thumb);
+    done++;
+  }
+  console.log(`images: ${done}/${imageJobs.size}`);
+}
+
+// ---------- 共通: 正規化データの組み立て ----------
+function assemble({ pcs, played, own, rulebooks }) {
+  const pcById = new Map(pcs.map((pc) => [pc.id, pc]));
+  const scenarios = [...played, ...own];
+  for (const sc of scenarios) {
+    sc.pcs = (sc.characterIds ?? [])
+      .map((id) => pcById.get(id))
+      .filter(Boolean)
+      .map((pc) => ({ name: pc.name, fileId: pc.fileId }));
+    delete sc.characterIds;
+  }
+  for (const pc of pcs) {
+    pc.scenarios = scenarios
+      .filter((sc) => sc.pcs.some((p) => p.fileId === pc.fileId))
+      .map((sc) => ({ name: sc.name, system: sc.system }));
+    pc.thumb = firstImageThumb(pc.blocks);
+  }
+  return { pcs, played, own, rulebooks };
+}
+function firstImageThumb(blocks) {
+  for (const b of blocks ?? []) {
+    if (b.type === 'image') return b.thumb;
+    const inner = b.children ?? b.columns?.flatMap((c) => c.children) ?? [];
+    const found = firstImageThumb(inner);
+    if (found) return found;
+  }
+  return null;
+}
+async function save(data) {
+  for (const [name, rows] of Object.entries(data)) {
+    await fs.writeFile(path.join(DATA_DIR, `${name}.json`),
+      JSON.stringify(rows, null, 2));
+    console.log(`${name}: ${rows.length}`);
+  }
+}
+
+// =====================================================================
+// 通常経路: Notion 公式API
+// =====================================================================
+const plain = (rich) => (rich ?? []).map((r) => r.plain_text).join('').trim();
+const richText = (rich) => (rich ?? []).map((r) => ({
+  text: r.plain_text,
+  bold: r.annotations?.bold ?? false,
+  italic: r.annotations?.italic ?? false,
+  href: r.href ?? null,
+}));
+
+function prop(page, name) { return page.properties?.[name]; }
+function propText(page, name) {
+  const p = prop(page, name);
+  if (!p) return '';
+  if (p.type === 'title') return plain(p.title);
+  if (p.type === 'rich_text') return plain(p.rich_text);
+  if (p.type === 'url') return p.url ?? '';
+  if (p.type === 'select') return p.select?.name ?? '';
+  if (p.type === 'multi_select') return p.multi_select.map((o) => o.name);
+  return '';
+}
+
+async function queryAll(notion, dataSourceId, filter, sorts) {
+  const rows = [];
+  let cursor;
+  do {
+    const res = await notion.dataSources.query({
+      data_source_id: dataSourceId, filter, sorts,
+      start_cursor: cursor, page_size: 100,
+    });
+    rows.push(...res.results);
+    cursor = res.has_more ? res.next_cursor : undefined;
+  } while (cursor);
+  return rows;
+}
+
+async function fetchBlocks(notion, blockId) {
+  const blocks = [];
+  let cursor;
+  do {
+    const res = await notion.blocks.children.list({
+      block_id: blockId, start_cursor: cursor, page_size: 100,
+    });
+    blocks.push(...res.results);
+    cursor = res.has_more ? res.next_cursor : undefined;
+  } while (cursor);
+
+  const out = [];
+  for (const block of blocks) {
+    const type = block.type;
+    const body = block[type] ?? {};
+    if (type === 'paragraph' || type === 'quote' || type === 'callout') {
+      if (plain(body.rich_text)) {
+        out.push({ type: type === 'paragraph' ? 'paragraph' : 'quote',
+                   rich: richText(body.rich_text) });
+      }
+    } else if (type.startsWith('heading_')) {
+      out.push({ type: 'heading', level: Number(type.at(-1)) + 1,
+                 rich: richText(body.rich_text) });
+      if (block.has_children) out.push(...await fetchBlocks(notion, block.id));
+    } else if (type === 'bulleted_list_item' || type === 'numbered_list_item') {
+      const item = richText(body.rich_text);
+      const last = out.at(-1);
+      if (last?.type === 'list') last.items.push(item);
+      else out.push({ type: 'list', items: [item] });
+    } else if (type === 'toggle') {
+      out.push({ type: 'toggle', summary: plain(body.rich_text),
+                 children: await fetchBlocks(notion, block.id) });
+    } else if (type === 'image') {
+      const url = body.file?.url ?? body.external?.url;
+      if (url) {
+        const name = block.id.replaceAll('-', '').slice(-8);
+        out.push({ type: 'image', ...registerImage(name, url) });
+      }
+    } else if (type === 'column_list') {
+      const columns = [];
+      const cols = await notion.blocks.children.list({ block_id: block.id });
+      for (const col of cols.results) {
+        columns.push({ ratio: 50, children: await fetchBlocks(notion, col.id) });
+      }
+      out.push({ type: 'columns', columns });
+    } else if (type === 'divider') {
+      out.push({ type: 'divider' });
+    }
+    // それ以外のブロック種別は現状 PClog では未使用のため無視
+  }
+  return out;
+}
+
+async function fetchFromApi(token) {
+  const notion = new Client({ auth: token });
+
+  const pcPages = await queryAll(notion, DATA_SOURCES.pclist,
+    { property: 'Published', checkbox: { equals: true } },
+    [{ timestamp: 'created_time', direction: 'descending' }]);
+  const pcs = [];
+  for (const page of pcPages) {
+    const id = page.id.replaceAll('-', '');
+    pcs.push({
+      id, fileId: id.slice(-8),
+      name: propText(page, 'Page'),
+      slug: propText(page, 'Slug'),
+      system: propText(page, 'System'),
+      sheetUrl: propText(page, 'URL'),
+      imgCredit: propText(page, 'imgTxt'),
+      imgCreditUrl: propText(page, 'imgUrl'),
+      blocks: await fetchBlocks(notion, page.id),
+    });
+    console.log(`pc: ${pcs.at(-1).name}`);
+  }
+
+  const scenarioRows = (pages) => pages.map((page) => ({
+    name: propText(page, 'name'),
+    system: propText(page, 'system'),
+    memo: propText(page, 'memo'),
+    url: propText(page, 'URL'),
+    characterIds: (prop(page, 'Character')?.relation ?? [])
+      .map((r) => r.id.replaceAll('-', '')),
+  }));
+  const played = scenarioRows(await queryAll(notion, DATA_SOURCES.scenario, {
+    and: [
+      { property: 'Character', relation: { is_not_empty: true } },
+      { property: 'status', select: { equals: 'たぶん一般に公開されてるシナリオ' } },
+    ],
+  }));
+  const own = scenarioRows(await queryAll(notion, DATA_SOURCES.scenario,
+    { property: 'status', select: { equals: '大根の自作' } }));
+
+  const rulebookPages = await queryAll(notion, DATA_SOURCES.rulebooks, undefined,
+    [{ property: 'プレイ状況', direction: 'ascending' }]);
+  const rulebooks = rulebookPages.map((page) => ({
+    name: propText(page, 'システム名'),
+    status: propText(page, 'プレイ状況'),
+    supplements: propText(page, 'サプリ所持状況')
+      .split('\n').map((s) => s.replace(/^[•・\s]+/, '').trim()).filter(Boolean),
+  }));
+
+  return assemble({ pcs, played, own, rulebooks });
+}
+
+// =====================================================================
+// フォールバック: source/ の取得済みJSON（Muse 環境用）
+// =====================================================================
+async function fetchFromCache() {
+  const read = async (name) =>
+    JSON.parse(await fs.readFile(path.join(ROOT, 'source', name), 'utf8'));
+  const clean = (t) => (t ?? '').replace(/<[^>]+>/g, '').trim();
+  const relIds = (v) => {
+    try { return JSON.parse(v || '[]').map((u) => u.split('/').at(-1)); }
+    catch { return []; }
+  };
+
+  const pcRows = await read('pclist.json');
+  const pcs = [];
+  for (const row of pcRows) {
+    const id = row.url.split('/').at(-1);
+    const page = await read(`pc-pages/${id}.json`);
+    pcs.push({
+      id, fileId: id.slice(-8),
+      name: clean(row.Page), slug: clean(row.Slug), system: row.System ?? '',
+      sheetUrl: row['userDefined:URL'] ?? '',
+      imgCredit: clean(row.imgTxt), imgCreditUrl: row.imgUrl ?? '',
+      blocks: parseCachedBlocks(page.text),
+    });
+  }
+  const scenarioRows = (rows) => rows.map((r) => ({
+    name: clean(r.name), system: r.system ?? '', memo: clean(r.memo),
+    url: r['userDefined:URL'] ?? '', characterIds: relIds(r.Character),
+  }));
+  const played = scenarioRows(await read('scenario-played.json'));
+  const own = scenarioRows(await read('scenario-own.json'));
+  const rulebooks = (await read('rulebooks.json')).map((r) => ({
+    name: clean(r['システム名']), status: r['プレイ状況'] ?? '',
+    supplements: (r['サプリ所持状況'] ?? '').split(/<br ?\/>/)
+      .map((s) => s.replace(/^[•・\s]+/, '').trim()).filter(Boolean),
+  }));
+  return assemble({ pcs, played, own, rulebooks });
+}
+
+// Notion-flavored Markdown（キャッシュ形式）の簡易パーサ
+function parseCachedBlocks(pageText) {
+  const body = pageText.match(/<content>([\s\S]*?)<\/content>/)?.[1] ?? '';
+  return parseLines(body.split('\n'));
+}
+function inlineRich(text) {
+  const out = [];
+  for (const part of text.split(/(\[[^\]]+\]\(https?:\/\/[^)]+\))/)) {
+    const m = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+    if (m) { out.push({ text: m[1], href: m[2] }); continue; }
+    for (const seg of part.replace(/<br ?\/>/g, '\n').split(/(<\/?b>)/)) {
+      if (seg === '<b>' || seg === '</b>') continue;
+      if (seg) out.push({ text: seg.replace(/<[^>]+>/g, '') });
+    }
+  }
+  return out;
+}
+function parseLines(lines) {
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i++].trim();
+    if (!line || line === '<p />') continue;
+    if (line === '<columns>') {
+      const inner = [];
+      let depth = 1;
+      while (i < lines.length) {
+        const l = lines[i++];
+        if (l.trim() === '<columns>') depth++;
+        if (l.trim() === '</columns>' && --depth === 0) break;
+        inner.push(l);
+      }
+      const cols = inner.join('\n').split(/<column ratio="([\d.]+)">/);
+      const columns = [];
+      for (let j = 1; j < cols.length; j += 2) {
+        columns.push({ ratio: Number(cols[j]),
+          children: parseLines(cols[j + 1].replace('</column>', '').split('\n')) });
+      }
+      out.push({ type: 'columns', columns });
+      continue;
+    }
+    if (line.startsWith('<toggle')) {
+      const inner = [];
+      while (i < lines.length && lines[i].trim() !== '</toggle>') inner.push(lines[i++]);
+      i++;
+      while (inner.length && !inner[0].trim()) inner.shift();
+      const summary = (inner.shift() ?? '詳細').replace(/<[^>]+>/g, '').trim();
+      out.push({ type: 'toggle', summary, children: parseLines(inner) });
+      continue;
+    }
+    const img = line.match(/^<image source="notion-file-block:\/\/[^/]+\/([^?]+)\?[^"]*name=([^"&]+)"/);
+    if (img) {
+      const name = img[1].replaceAll('-', '').slice(0, 8);
+      const ext = path.extname(decodeURIComponent(img[2])).toLowerCase() || '.png';
+      out.push({ type: 'image',
+        ...registerImage(name, path.join(ROOT, 'source/images', `${name}${ext}`)) });
+      continue;
+    }
+    const heading = line.match(/^(#{1,3}) (.+)/);
+    if (heading) {
+      out.push({ type: 'heading', level: heading[1].length + 1,
+                 rich: inlineRich(heading[2]) });
+      continue;
+    }
+    if (line.startsWith('- ')) {
+      const items = [inlineRich(line.slice(2))];
+      while (i < lines.length && lines[i].trim().startsWith('- ')) {
+        items.push(inlineRich(lines[i++].trim().slice(2)));
+      }
+      out.push({ type: 'list', items });
+      continue;
+    }
+    const para = [line];
+    while (i < lines.length) {
+      const next = lines[i].trim();
+      if (!next || next.startsWith('<') || next.startsWith('#') || next.startsWith('- ')) break;
+      para.push(next); i++;
+    }
+    out.push({ type: 'paragraph', rich: inlineRich(para.join('\n')) });
+  }
+  return out;
+}
+
+// ---------- main ----------
+const token = process.env.NOTION_TOKEN;
+let data;
+if (token) {
+  data = await fetchFromApi(token);
+} else {
+  console.log('NOTION_TOKEN が無いので source/ のキャッシュから生成します');
+  data = await fetchFromCache();
+}
+await buildImages();
+await save(data);

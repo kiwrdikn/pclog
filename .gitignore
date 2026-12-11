@@ -1,2 +1,9 @@
-source/
 node_modules/
+dist/
+.astro/
+.env
+# ビルド時に Notion から生成されるデータと画像
+src/data/
+public/images/
+# Muse 環境での取得キャッシュ
+source/
