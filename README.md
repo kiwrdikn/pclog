@@ -1,9 +1,9 @@
 # PClog
 
 Notion「PClog」ページ（https://app.notion.com/p/PClog-4b415fc212ba459e9fae85bd6b817a71）を
-元データに、Astro で生成する静的サイト。GitHub → Cloudflare Pages でホスティングする。
+元データに、Astro で生成する静的サイト。GitHub Pages でホスティングする（https://pclog.dikn.me/）。
 
-更新は Notion 側を書き換えて Cloudflare Pages で再デプロイするだけ。
+更新は Notion 側を書き換えて GitHub Actions のワークフローを再実行するだけ。
 ビルド時に Notion 公式APIから最新データと画像を取得するので、
 コンテンツ更新に GitHub への push は不要。
 
@@ -38,7 +38,8 @@ scripts/
 public/
   images/                    ※生成物（git管理外）最適化済みwebpとサムネイル
 astro.config.mjs
-wrangler.toml                Cloudflare Pages 設定（出力は dist）
+.github/workflows/deploy.yml  GitHub Pages デプロイ（main push / 手動実行）
+public/CNAME                カスタムドメイン（pclog.dikn.me）
 .env.example                 環境変数の見本
 ```
 
@@ -62,7 +63,7 @@ Notion（PClog配下の3データベース）
 src/data/*.json + public/images/
   │  Astro がテンプレートに流し込んで静的HTML化
   ▼
-dist/ → Cloudflare Pages で公開
+dist/ → GitHub Pages で公開
 ```
 
 `Slug` プロパティは二つ名として詳細ページに表示（PC一覧では非表示、検索対象には残す）。
@@ -73,7 +74,7 @@ dist/ → Cloudflare Pages で公開
 1. https://www.notion.so/my-integrations でインテグレーションを作成し、トークンを発行
 2. Notion の PClog ページで、そのインテグレーションを共有（配下のDBにも権限が伝播する）
 3. トークンを環境変数 `NOTION_TOKEN` に設定
-   - Cloudflare Pages: Settings → Environment variables（Production / Preview 両方）
+   - GitHub: Settings → Secrets and variables → Actions → Repository secrets
    - ローカル: `.env.example` をコピーして `.env` を作り、値を書く
      （`.env` は git 管理外。トークンをリポジトリに入れない）
 
@@ -90,7 +91,7 @@ npm run build   # Notion取得 + dist/ へ静的生成
 
 ## 更新のしかた
 
-- コンテンツ: Notion を書き換えて、Cloudflare Pages で再デプロイ
-  （Deployments → Retry deployment、または Deploy Hook を叩く）
-- デザイン/構造: このリポジトリを編集して push → Cloudflare Pages が自動デプロイ
-  （main が本番、develop はプレビューURLで確認）
+- コンテンツ: Notion を書き換えて、GitHub の Actions タブから
+  「Deploy to GitHub Pages」を手動実行（Run workflow）
+- デザイン/構造: develop ブランチで編集して PR → main へマージで自動デプロイ
+  （GitHub Pages にプレビューURLは無いので、確認はローカルの npm run dev で）
