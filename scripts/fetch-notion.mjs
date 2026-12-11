@@ -245,7 +245,13 @@ async function fetchFromApi(token) {
     if (block.type !== 'paragraph') break;
     intro.push(block.rich);
   }
-  return assemble({ pcs, played, own, rulebooks, site: { title: plain(titleProp?.title), intro } });
+  const coverUrl = topPage.cover?.file?.url ?? topPage.cover?.external?.url;
+  const cover = coverUrl
+    ? registerImage('hero-cover', coverUrl, { force: true, width: 1920 }).src
+    : null;
+  console.log(`hero cover: ${cover ?? 'なし（Notion側にカバー未設定？）'}`);
+  return assemble({ pcs, played, own, rulebooks,
+    site: { title: plain(titleProp?.title), intro, cover } });
 }
 
 // =====================================================================
