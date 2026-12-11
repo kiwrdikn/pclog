@@ -13,7 +13,6 @@ const countBySystem = (s) => pcs.filter((pc) => pc.system === s).length;
 <Layout title="PClog">
   <main>
     <section class="hero">
-      <p class="hero-eyebrow">TRPG CHARACTER GALLERY</p>
       <h1>{site.title}</h1>
       {site.intro.map((rich, i) => (
         <p class={i > 0 ? 'hero-note' : undefined}><RichText rich={rich} /></p>
