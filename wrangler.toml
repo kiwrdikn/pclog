@@ -1,0 +1,10 @@
+# Cloudflare Workers 静的アセット配信
+name = "pclog"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./dist"
+
+# preview build trigger
+
+[previews]
