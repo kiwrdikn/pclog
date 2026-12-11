@@ -235,13 +235,15 @@ async function fetchFromApi(token) {
       .split('\n').map((s) => s.replace(/^[•・\s]+/, '').trim()).filter(Boolean),
   }));
 
+  const topPage = await notion.pages.retrieve({ page_id: TOP_PAGE_ID });
+  const titleProp = Object.values(topPage.properties).find((p) => p.type === 'title');
   const topBlocks = await fetchBlocks(notion, TOP_PAGE_ID);
   const intro = [];
   for (const block of topBlocks) {
     if (block.type !== 'paragraph') break;
     intro.push(block.rich);
   }
-  return assemble({ pcs, played, own, rulebooks, site: { intro } });
+  return assemble({ pcs, played, own, rulebooks, site: { title: plain(titleProp?.title), intro } });
 }
 
 // =====================================================================
@@ -288,7 +290,7 @@ async function fetchFromCache() {
     if (text.startsWith('#') || text.startsWith('<')) break;
     intro.push(inlineRich(text));
   }
-  return assemble({ pcs, played, own, rulebooks, site: { intro } });
+  return assemble({ pcs, played, own, rulebooks, site: { title: top.title ?? 'PClog', intro } });
 }
 
 // Notion-flavored Markdown（キャッシュ形式）の簡易パーサ
