@@ -2,6 +2,8 @@
 // 全ページ共通の骨格。サイドバー + 本文エリア。
 import '../styles/style.scss';
 import Sidebar from '../components/Sidebar.astro';
+import { site } from '../lib/data.js';
+const description = site.intro[0]?.map((r) => r.text).join('') ?? 'PClog';
 
 const { title } = Astro.props;
 ---
@@ -11,7 +13,7 @@ const { title } = Astro.props;
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{title}</title>
-  <meta name="description" content="だいこんが昔作ったキャラの一覧とかをメインにTRPG周りの諸々まとめです" />
+  <meta name="description" content={description} />
 </head>
 <body>
   <Sidebar />

@@ -4,7 +4,8 @@ import Layout from '../layouts/Layout.astro';
 import PcCard from '../components/PcCard.astro';
 import ScenarioList from '../components/ScenarioList.astro';
 import RulebookList from '../components/RulebookList.astro';
-import { pcs, played, own, rulebooks, groupBy } from '../lib/data.js';
+import { pcs, played, own, rulebooks, site, groupBy } from '../lib/data.js';
+import RichText from '../components/RichText.astro';
 
 const systems = [...new Set(pcs.map((pc) => pc.system).filter(Boolean))];
 const countBySystem = (s) => pcs.filter((pc) => pc.system === s).length;
@@ -14,8 +15,9 @@ const countBySystem = (s) => pcs.filter((pc) => pc.system === s).length;
     <section class="hero">
       <p class="hero-eyebrow">TRPG CHARACTER GALLERY</p>
       <h1>あの時、遊んだ<br /><span>キャラクター</span>たち。</h1>
-      <p>だいこんが昔作ったキャラの一覧とかをメインにTRPG周りの諸々まとめです</p>
-      <p class="hero-note">キャラクタの詳細ページではシナリオのネタバレに配慮していないので見るときは気をつけてください、とくにCoCとかN◎VAとかインセインとか</p>
+      {site.intro.map((rich, i) => (
+        <p class={i > 0 ? 'hero-note' : undefined}><RichText rich={rich} /></p>
+      ))}
     </section>
 
     <section id="pc" class="section">

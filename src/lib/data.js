@@ -4,8 +4,9 @@ import pcs from '../data/pcs.json';
 import played from '../data/played.json';
 import own from '../data/own.json';
 import rulebooks from '../data/rulebooks.json';
+import site from '../data/site.json';
 
-export { pcs, played, own, rulebooks };
+export { pcs, played, own, rulebooks, site };
 
 // システム名 -> チップの色（Notion の select 色を少し落としたもの）
 export const SYSTEM_COLORS = {

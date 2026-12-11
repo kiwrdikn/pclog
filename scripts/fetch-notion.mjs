@@ -15,6 +15,7 @@ const DATA_DIR = path.join(ROOT, 'src/data');
 const IMAGE_DIR = path.join(ROOT, 'public/images');
 
 // PClog ページに埋め込まれているデータソース（collection:// のID）
+const TOP_PAGE_ID = '4b415fc2-12ba-459e-9fae-85bd6b817a71';
 const DATA_SOURCES = {
   pclist: '7b847502-e492-46c6-ba44-467f8fd285ef',
   scenario: '78d25668-34b8-4efc-a45b-eb25c3e32e9e',
@@ -61,7 +62,7 @@ async function buildImages() {
 }
 
 // ---------- 共通: 正規化データの組み立て ----------
-function assemble({ pcs, played, own, rulebooks }) {
+function assemble({ pcs, played, own, rulebooks, site }) {
   const pcById = new Map(pcs.map((pc) => [pc.id, pc]));
   const scenarios = [...played, ...own];
   for (const sc of scenarios) {
@@ -77,7 +78,7 @@ function assemble({ pcs, played, own, rulebooks }) {
       .map((sc) => ({ name: sc.name, system: sc.system }));
     pc.thumb = firstImageThumb(pc.blocks);
   }
-  return { pcs, played, own, rulebooks };
+  return { pcs, played, own, rulebooks, site };
 }
 function firstImageThumb(blocks) {
   for (const b of blocks ?? []) {
@@ -92,7 +93,7 @@ async function save(data) {
   for (const [name, rows] of Object.entries(data)) {
     await fs.writeFile(path.join(DATA_DIR, `${name}.json`),
       JSON.stringify(rows, null, 2));
-    console.log(`${name}: ${rows.length}`);
+    console.log(`${name}: ${Array.isArray(rows) ? rows.length : 'ok'}`);
   }
 }
 
@@ -234,7 +235,13 @@ async function fetchFromApi(token) {
       .split('\n').map((s) => s.replace(/^[•・\s]+/, '').trim()).filter(Boolean),
   }));
 
-  return assemble({ pcs, played, own, rulebooks });
+  const topBlocks = await fetchBlocks(notion, TOP_PAGE_ID);
+  const intro = [];
+  for (const block of topBlocks) {
+    if (block.type !== 'paragraph') break;
+    intro.push(block.rich);
+  }
+  return assemble({ pcs, played, own, rulebooks, site: { intro } });
 }
 
 // =====================================================================
@@ -273,7 +280,15 @@ async function fetchFromCache() {
     supplements: (r['サプリ所持状況'] ?? '').split(/<br ?\/>/)
       .map((s) => s.replace(/^[•・\s]+/, '').trim()).filter(Boolean),
   }));
-  return assemble({ pcs, played, own, rulebooks });
+  const top = await read('top.json');
+  const intro = [];
+  for (const line of (top.text.match(/<content>([\s\S]*?)<\/content>/)?.[1] ?? '').split('\n')) {
+    const text = line.trim();
+    if (!text) continue;
+    if (text.startsWith('#') || text.startsWith('<')) break;
+    intro.push(inlineRich(text));
+  }
+  return assemble({ pcs, played, own, rulebooks, site: { intro } });
 }
 
 // Notion-flavored Markdown（キャッシュ形式）の簡易パーサ
