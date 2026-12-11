@@ -303,18 +303,18 @@ def main():
   <a href="{pc['_file']}">
     <span class="pc-thumb">{thumb}</span>
     <span class="pc-card-name">{html.escape(pc['_name'])}</span>
-    <span class="pc-card-meta">{system_chip(pc.get('System'))}{f'<span class="pc-slug">{esc(pc["Slug"])}</span>' if pc.get('Slug') else ''}</span>
+    <span class="pc-card-meta">{system_chip(pc.get('System'))}</span>
   </a>
 </li>""")
 
-    def scenario_list(rows):
+    def scenario_list(rows, links=True):
         items = []
         for sc in rows:
             pc_links = "、".join(
-                f'<a href="{pc["_file"]}">{html.escape(pc["_name"])}</a>' for pc in sc["_pcs"])
+                f'<a href="{pc["_file"]}">{html.escape(pc["_name"])}</a>' for pc in sc["_pcs"]) if links else "" 
             memo = f'<span class="scenario-memo">{esc(sc["memo"])}</span>' if sc.get("memo") else ""
             name = html.escape(sc["_name"])
-            if sc.get("userDefined:URL"):
+            if links and sc.get("userDefined:URL"):
                 name = (f'<a href="{html.escape(sc["userDefined:URL"], quote=True)}" '
                         f'target="_blank" rel="noopener">{name}</a>')
             items.append(f'<li><span class="scenario-name">{name}</span>{memo}'
@@ -325,7 +325,7 @@ def main():
     for sc in played:
         played_by_system.setdefault(sc.get("system") or "その他", []).append(sc)
     played_html = "".join(
-        f'<h3>{html.escape(system)} {system_chip(system)}</h3>' + scenario_list(rows)
+        f'<h3>{html.escape(system)}</h3>' + scenario_list(rows, links=False)
         for system, rows in played_by_system.items())
 
     rb_groups = {}
@@ -353,12 +353,6 @@ def main():
     <h1>PClog</h1>
     <p>だいこんが昔作ったキャラの一覧とかをメインにTRPG周りの諸々まとめです</p>
     <p class="hero-note">キャラクタの詳細ページではシナリオのネタバレに配慮していないので見るときは気をつけてください、とくにCoCとかN◎VAとかインセインとか</p>
-    <dl class="hero-stats">
-      <div><dt>PC</dt><dd>{len(pcs)}</dd></div>
-      <div><dt>プレイ済シナリオ</dt><dd>{len(played)}</dd></div>
-      <div><dt>自作シナリオ</dt><dd>{len(own)}</dd></div>
-      <div><dt>所持ルルブ</dt><dd>{len(rulebooks)}</dd></div>
-    </dl>
   </section>
 
   <section id="pc" class="section">
