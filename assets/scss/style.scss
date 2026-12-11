@@ -152,33 +152,8 @@ main {
   gap: 1rem;
 }
 
-.filter-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .45rem;
-  max-width: 46rem;
-}
 
-.filter-button {
-  font: inherit;
-  font-size: .85rem;
-  padding: .25em .9em;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: color .15s, border-color .15s, background .15s;
-
-  &:hover { color: var(--accent); border-color: var(--accent); }
-  &.is-active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-  }
-  .count { opacity: .65; font-size: .78em; }
-}
-
+.system-select,
 .search-box {
   display: flex;
   align-items: center;
@@ -186,6 +161,7 @@ main {
   color: var(--muted);
   font-size: .85rem;
 
+  select,
   input {
     font: inherit;
     padding: .35em .8em;

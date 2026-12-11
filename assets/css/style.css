@@ -156,38 +156,7 @@ main {
   gap: 1rem;
 }
 
-.filter-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  max-width: 46rem;
-}
-
-.filter-button {
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 0.25em 0.9em;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
-}
-.filter-button:hover {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-.filter-button.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg);
-}
-.filter-button .count {
-  opacity: 0.65;
-  font-size: 0.78em;
-}
-
+.system-select,
 .search-box {
   display: flex;
   align-items: center;
@@ -195,6 +164,9 @@ main {
   color: var(--muted);
   font-size: 0.85rem;
 }
+.system-select select,
+.system-select input,
+.search-box select,
 .search-box input {
   font: inherit;
   padding: 0.35em 0.8em;
@@ -203,6 +175,9 @@ main {
   background: var(--surface);
   color: var(--text);
 }
+.system-select select:focus,
+.system-select input:focus,
+.search-box select:focus,
 .search-box input:focus {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

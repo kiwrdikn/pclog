@@ -1,13 +1,13 @@
 // PC一覧のシステム絞り込み + テキスト検索（素のJS、依存なし）
 (function () {
-  var buttons = document.querySelectorAll('.filter-button');
+  var systemSelect = document.getElementById('pc-system');
   var cards = document.querySelectorAll('.pc-card');
   var search = document.getElementById('pc-search');
   var count = document.getElementById('pc-count');
   var empty = document.getElementById('pc-empty');
-  var activeSystem = '';
 
   function apply() {
+    var activeSystem = systemSelect.value;
     var keyword = (search.value || '').trim().toLowerCase();
     var visible = 0;
     cards.forEach(function (card) {
@@ -22,13 +22,6 @@
     empty.hidden = visible !== 0;
   }
 
-  buttons.forEach(function (button) {
-    button.addEventListener('click', function () {
-      buttons.forEach(function (b) { b.classList.remove('is-active'); });
-      button.classList.add('is-active');
-      activeSystem = button.dataset.system;
-      apply();
-    });
-  });
+  systemSelect.addEventListener('change', apply);
   search.addEventListener('input', apply);
 })();

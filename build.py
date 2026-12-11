@@ -283,12 +283,11 @@ def main():
     for pc in pcs:
         if pc.get("System") and pc["System"] not in systems:
             systems.append(pc["System"])
-    filter_buttons = ['<button type="button" class="filter-button is-active" data-system="">すべて</button>']
+    system_options = [f'<option value="">すべてのシステム（{len(pcs)}）</option>']
     for s in systems:
         n = sum(1 for pc in pcs if pc.get("System") == s)
-        filter_buttons.append(
-            f'<button type="button" class="filter-button" data-system="{html.escape(s, quote=True)}">'
-            f'{html.escape(s)} <span class="count">{n}</span></button>')
+        system_options.append(
+            f'<option value="{html.escape(s, quote=True)}">{html.escape(s)}（{n}）</option>')
 
     cards = []
     for pc in pcs:
@@ -358,7 +357,9 @@ def main():
   <section id="pc" class="section">
     <h2>PC一覧</h2>
     <div class="pc-tools">
-      <div class="filter-buttons">{''.join(filter_buttons)}</div>
+      <label class="system-select"><span>システム</span>
+        <select id="pc-system">{''.join(system_options)}</select>
+      </label>
       <label class="search-box"><span>検索</span>
         <input type="search" id="pc-search" placeholder="名前・二つ名・システム">
       </label>
