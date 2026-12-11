@@ -1,4 +1,8 @@
-# Cloudflare Pages 設定
+# Cloudflare Workers 静的アセット配信
 name = "pclog"
-pages_build_output_dir = "dist"
 compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./dist"
+
+[previews]
