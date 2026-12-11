@@ -34,7 +34,6 @@ const countBySystem = (s) => pcs.filter((pc) => pc.system === s).length;
           <input type="search" id="pc-search" placeholder="名前・二つ名・システム" />
         </label>
       </div>
-      <p class="pc-count"><span id="pc-count">{pcs.length}</span> 件</p>
       <ul class="pc-grid">
         {pcs.map((pc) => <PcCard pc={pc} />)}
       </ul>
