@@ -10,7 +10,6 @@ const { scenarios, links = true } = Astro.props;
           ? <a href={sc.url} target="_blank" rel="noopener">{sc.name}</a>
           : sc.name}
       </span>
-      {sc.memo && <span class="scenario-memo">{sc.memo}</span>}
       {links && sc.pcs.length > 0 && (
         <span class="scenario-pcs">
           {sc.pcs.map((pc, i) => (

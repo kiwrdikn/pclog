@@ -4,7 +4,12 @@ import SystemChip from './SystemChip.astro';
 const { pc } = Astro.props;
 const searchText = [pc.name, pc.slug, pc.system].filter(Boolean).join(' ');
 ---
-<li class="pc-card" data-system={pc.system} data-search={searchText}>
+<li 
+  class="pc-card"
+  data-system={pc.system}
+  data-search={searchText}
+  style={pc.thumb ? { "--pc-thumb": `url("${pc.thumb}")` } : undefined}
+>
   <a href={`/characters/${pc.fileId}/`}>
     <span class="pc-thumb">
       {pc.thumb
@@ -12,8 +17,8 @@ const searchText = [pc.name, pc.slug, pc.system].filter(Boolean).join(' ');
         : <span class="pc-thumb-placeholder">{pc.name.slice(0, 1)}</span>}
     </span>
     <span class="pc-card-overlay">
+      <div class="pc-card-meta"><span class="pc-card-systems">{pc.system}</span></div>
       <span class="pc-card-name">{pc.name}</span>
-      <span class="pc-card-meta"><SystemChip system={pc.system} /></span>
     </span>
   </a>
 </li>

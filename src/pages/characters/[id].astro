@@ -16,10 +16,12 @@ const { pc, prev, next } = Astro.props;
 <Layout title={`${pc.name} | PClog`}>
   <main class="pc-page">
     <p class="back-link"><a href="/#pc">← PC一覧へ戻る</a></p>
-    <h1>{pc.name}</h1>
+    <h1>
+      {pc.slug && <span class="pc-slug">{pc.slug}</span>}
+      {pc.name}
+    </h1>
     <p class="pc-meta">
       <SystemChip system={pc.system} />
-      {pc.slug && <span class="pc-slug">{pc.slug}</span>}
     </p>
     {(pc.sheetUrl || pc.imgCredit) && (
       <p class="pc-links">
@@ -41,10 +43,10 @@ const { pc, prev, next } = Astro.props;
     </div>
     {pc.scenarios.length > 0 && (
       <section class="pc-scenarios">
-        <h2>登場シナリオ</h2>
+        <h2>シナリオ履歴</h2>
         <ul>
           {pc.scenarios.map((sc) => (
-            <li>{sc.name} <SystemChip system={sc.system} /></li>
+            <li>{sc.name}</li>
           ))}
         </ul>
       </section>

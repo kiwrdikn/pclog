@@ -138,7 +138,7 @@ main {
 .hero {
   position: relative;
   overflow: hidden;
-  padding: 3.6rem 0 2.6rem;
+  padding: 3.6rem 3.6rem 2.6rem;
   border-bottom: 1px solid var(--line);
 
   // 左上のピンク斜め帯
@@ -176,9 +176,10 @@ main {
     letter-spacing: .05em;
     margin: 0 0 1.2rem;
     span { color: var(--accent); }
+    &::first-letter { color: var(--accent);}
   }
 
-  p { margin: .4rem 0; max-width: 42em; }
+  p { margin: .4rem 0; }
   .hero-note { color: var(--muted); font-size: .9rem; }
 }
 
@@ -195,14 +196,17 @@ main {
     // 見出し下のピンクの短い線
     background:
       linear-gradient(var(--accent), var(--accent)) left bottom / 56px 2px no-repeat;
+    &:not(:first-child) { margin-top: 2.4rem; }
   }
 
   h3 {
     font-size: 1rem;
-    margin: 2rem 0 .6rem;
+    margin: 2rem 0 0;
     display: flex;
     align-items: center;
     gap: .6rem;
+    padding-left: .6rem;
+    border-left: 2px solid var(--accent);
   }
 }
 
@@ -226,8 +230,9 @@ main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 1rem;
+  
 }
 
 .system-select,
@@ -246,6 +251,7 @@ main {
     border-radius: 999px;
     background: var(--surface);
     color: var(--text);
+    height: 1.8rem;
     &:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   }
 }
@@ -272,12 +278,23 @@ main {
     color: #fff;
     box-shadow: 0 2px 10px rgba(20, 30, 50, .12);
     &:hover { text-decoration: none; }
+    background: linear-gradient(150deg,rgba(23, 71, 90, 0.3),rgba(10, 52, 66, 0.3) 60%,rgba(64, 38, 58, 0.3));
+    overflow: hidden;
+    &:before {
+      content: "";
+      z-index: -1;
+      position: absolute;
+      inset: -150px;
+      background-image: var(--pc-thumb);
+      background-position: center;
+      background-size: 700%;
+      filter: blur(150px);
+    }
   }
 
   .pc-thumb {
     display: block;
     aspect-ratio: 4 / 3;
-    background: linear-gradient(150deg, #17475a, #0a3442 60%, #40263a);
 
     img {
       width: 100%;
@@ -326,6 +343,7 @@ main {
       background: rgba(255, 255, 255, .14);
     }
   }
+  .pc-card-systems { font-size: .75rem; color: rgba(255, 255, 255, .6); }
 }
 
 // ---------- シナリオ / ルルブ リスト ----------
@@ -334,14 +352,15 @@ main {
   list-style: none;
   margin: 0;
   padding: 0;
+  padding-left: 1.2rem;
+  border-left: 1px solid var(--line);
 
   li {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: .4rem 1rem;
-    padding: .45rem 0;
-    border-bottom: 1px solid var(--line);
+    padding: .2rem 0;
   }
 }
 
@@ -366,6 +385,10 @@ main {
     font-size: clamp(2rem, 6vw, 3rem);
     margin: .5rem 0 .4rem;
     letter-spacing: .04em;
+    line-height: 1.2;
+  }
+  .pc-slug { 
+    display: block;
   }
 }
 
