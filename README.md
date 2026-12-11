@@ -12,7 +12,9 @@ Notion「PClog」ページ（https://app.notion.com/p/PClog-4b415fc212ba459e9fae
 ```
 src/
   pages/
-    index.astro              トップ（ヒーロー / PC一覧 / シナリオ / ルルブ）
+    index.astro              トップ（ヒーロー / PC一覧）
+    scenario.astro           シナリオ（プレイ済 / 自作）
+    rulebooks.astro          ルルブ所持状況
     characters/[id].astro    キャラ詳細（URLはNotionページID末尾8桁）
   layouts/
     Layout.astro             全ページ共通の骨格（サイドバー + 本文 + フッター）
@@ -55,6 +57,7 @@ Notion（PClog配下の3データベース）
   │              自作 = status が「大根の自作」
   │  - 手持ちルルブ一覧: プレイ状況順
   │  - キャラ詳細ページのブロックと画像も取得し、画像は webp 化
+  │  - トップページのタイトル・紹介文・カバー画像も取得（ヒーローに反映）
   ▼
 src/data/*.json + public/images/
   │  Astro がテンプレートに流し込んで静的HTML化

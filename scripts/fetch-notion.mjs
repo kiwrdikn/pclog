@@ -26,9 +26,9 @@ await fs.mkdir(DATA_DIR, { recursive: true });
 await fs.mkdir(path.join(IMAGE_DIR, 'thumbs'), { recursive: true });
 
 // ---------- 画像: ダウンロードして webp 化 ----------
-const imageJobs = new Map(); // 保存名 -> 取得元（URL か ローカルパス）
-function registerImage(name, source) {
-  if (!imageJobs.has(name)) imageJobs.set(name, source);
+const imageJobs = new Map(); // 保存名 -> {source, force, width}
+function registerImage(name, source, options = {}) {
+  if (!imageJobs.has(name)) imageJobs.set(name, { source, ...options });
   return {
     src: `/images/${name}.webp`,
     thumb: `/images/thumbs/${name}.webp`,
@@ -36,13 +36,15 @@ function registerImage(name, source) {
 }
 async function buildImages() {
   let done = 0;
-  for (const [name, source] of imageJobs) {
+  for (const [name, { source, force = false, width = 1200 }] of imageJobs) {
     const dest = path.join(IMAGE_DIR, `${name}.webp`);
     const thumb = path.join(IMAGE_DIR, 'thumbs', `${name}.webp`);
-    try {
-      await fs.access(dest); await fs.access(thumb);
-      done++; continue; // 既にあるものは再利用
-    } catch { /* 生成する */ }
+    if (!force) {
+      try {
+        await fs.access(dest); await fs.access(thumb);
+        done++; continue; // 既にあるものは再利用（カバー画像は毎回取り直す）
+      } catch { /* 生成する */ }
+    }
     let input;
     if (source.startsWith('http')) {
       const res = await fetch(source);
@@ -52,7 +54,7 @@ async function buildImages() {
       try { input = await fs.readFile(source); }
       catch { continue; } // 原本が無い画像はプレースホルダ表示になる
     }
-    await sharp(input).resize({ width: 1200, withoutEnlargement: true })
+    await sharp(input).resize({ width, withoutEnlargement: true })
       .webp({ quality: 82 }).toFile(dest);
     await sharp(input).resize({ width: 480, withoutEnlargement: true })
       .webp({ quality: 82 }).toFile(thumb);
@@ -290,7 +292,7 @@ async function fetchFromCache() {
     if (text.startsWith('#') || text.startsWith('<')) break;
     intro.push(inlineRich(text));
   }
-  return assemble({ pcs, played, own, rulebooks, site: { title: top.title ?? 'PClog', intro } });
+  return assemble({ pcs, played, own, rulebooks, site: { title: top.title ?? 'PClog', intro, cover: null } });
 }
 
 // Notion-flavored Markdown（キャッシュ形式）の簡易パーサ

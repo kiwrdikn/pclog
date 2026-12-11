@@ -1,0 +1,21 @@
+---
+// シナリオページ: プレイ済シナリオ / 自作シナリオ
+import Layout from '../layouts/Layout.astro';
+import ScenarioList from '../components/ScenarioList.astro';
+import { played, own, groupBy } from '../lib/data.js';
+---
+<Layout title="シナリオ | PClog">
+  <main>
+    <section class="section">
+      <h2>プレイ済シナリオ</h2>
+      {groupBy(played, 'system').map(([system, rows]) => (
+        <>
+          <h3>{system}</h3>
+          <ScenarioList scenarios={rows} links={false} />
+        </>
+      ))}
+      <h2>自作シナリオ</h2>
+      <ScenarioList scenarios={own} />
+    </section>
+  </main>
+</Layout>

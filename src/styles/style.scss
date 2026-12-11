@@ -140,6 +140,13 @@ main {
   overflow: hidden;
   padding: 3.6rem 3.6rem 2.6rem;
   border-bottom: 1px solid var(--line);
+  // Notion トップページのカバー画像（--hero-cover は index.astro が渡す）
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--bg) 72%, transparent),
+                    color-mix(in srgb, var(--bg) 88%, transparent)),
+    var(--hero-cover, none);
+  background-size: cover;
+  background-position: center;
 
   // 左上のピンク斜め帯
   &::before {
