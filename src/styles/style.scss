@@ -146,7 +146,7 @@ main {
                     color-mix(in srgb, var(--bg) 88%, transparent)),
     var(--hero-cover, none);
   background-size: cover;
-  background-position: center;
+  background-position: center 30%;
 
   // 左上のピンク斜め帯
   &::before {
