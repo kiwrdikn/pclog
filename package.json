@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "fetch": "node scripts/fetch-notion.mjs",
-    "dev": "node scripts/fetch-notion.mjs && astro dev",
-    "build": "node scripts/fetch-notion.mjs && astro build",
+    "fetch": "node --env-file-if-exists=.env scripts/fetch-notion.mjs",
+    "dev": "node --env-file-if-exists=.env scripts/fetch-notion.mjs && astro dev",
+    "build": "node --env-file-if-exists=.env scripts/fetch-notion.mjs && astro build",
     "preview": "astro preview"
   },
   "dependencies": {

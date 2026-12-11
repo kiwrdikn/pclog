@@ -365,8 +365,14 @@ let data;
 if (token) {
   data = await fetchFromApi(token);
 } else {
-  console.log('NOTION_TOKEN が無いので source/ のキャッシュから生成します');
-  data = await fetchFromCache();
+  try {
+    data = await fetchFromCache();
+    console.log('NOTION_TOKEN が無いので source/ のキャッシュから生成しました');
+  } catch {
+    console.error('NOTION_TOKEN が設定されていません。' +
+      '.env に NOTION_TOKEN=... を書くか、環境変数に設定してください。');
+    process.exit(1);
+  }
 }
 await buildImages();
 await save(data);
