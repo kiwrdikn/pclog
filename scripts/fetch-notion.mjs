@@ -63,6 +63,29 @@ async function buildImages() {
   console.log(`images: ${done}/${imageJobs.size}`);
 }
 
+// ---------- favicon: Notion トップページのアイコンから生成 ----------
+let faviconSource = null; // {url} か {emoji}
+async function buildFavicon() {
+  if (!faviconSource) { console.log('favicon: アイコン未設定'); return; }
+  const dest = path.join(ROOT, 'public/favicon.png');
+  try {
+    let input;
+    if (faviconSource.emoji) {
+      input = Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128">` +
+        `<text x="64" y="96" font-size="96" text-anchor="middle">${faviconSource.emoji}</text></svg>`);
+    } else {
+      const res = await fetch(faviconSource.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      input = Buffer.from(await res.arrayBuffer());
+    }
+    await sharp(input).resize(128, 128, { fit: 'cover' }).png().toFile(dest);
+    console.log('favicon: public/favicon.png');
+  } catch (e) {
+    console.warn(`favicon 生成失敗: ${e.message}`);
+  }
+}
+
 // ---------- 共通: 正規化データの組み立て ----------
 function assemble({ pcs, played, own, rulebooks, site }) {
   const pcById = new Map(pcs.map((pc) => [pc.id, pc]));
@@ -245,6 +268,11 @@ async function fetchFromApi(token) {
     if (block.type !== 'paragraph') break;
     intro.push(block.rich);
   }
+  const icon = topPage.icon;
+  faviconSource = icon?.emoji ? { emoji: icon.emoji }
+    : (icon?.file?.url ?? icon?.external?.url ?? icon?.custom_icon?.url)
+      ? { url: icon.file?.url ?? icon.external?.url ?? icon.custom_icon.url }
+      : null;
   const coverUrl = topPage.cover?.file?.url ?? topPage.cover?.external?.url;
   const cover = coverUrl
     ? registerImage('hero-cover', coverUrl, { force: true, width: 1920 }).src
@@ -291,6 +319,10 @@ async function fetchFromCache() {
       .map((s) => s.replace(/^[•・\s]+/, '').trim()).filter(Boolean),
   }));
   const top = await read('top.json');
+  const iconAttr = top.text.match(/<page [^>]*icon="([^"]+)"/)?.[1];
+  if (iconAttr) {
+    faviconSource = iconAttr.startsWith('http') ? { url: iconAttr } : { emoji: iconAttr };
+  }
   const intro = [];
   for (const line of (top.text.match(/<content>([\s\S]*?)<\/content>/)?.[1] ?? '').split('\n')) {
     const text = line.trim();
@@ -400,4 +432,5 @@ if (token) {
   }
 }
 await buildImages();
+await buildFavicon();
 await save(data);
