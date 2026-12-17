@@ -101,7 +101,7 @@ function assemble({ pcs, played, own, rulebooks, site }) {
     pc.scenarios = scenarios
       .filter((sc) => sc.pcs.some((p) => p.fileId === pc.fileId))
       .map((sc) => ({ name: sc.name, system: sc.system }));
-    pc.thumb = firstImageThumb(pc.blocks);
+    pc.thumb = pc.icon ?? firstImageThumb(pc.blocks);
   }
   return { pcs, played, own, rulebooks, site };
 }
@@ -221,8 +221,13 @@ async function fetchFromApi(token) {
   const pcs = [];
   for (const page of pcPages) {
     const id = page.id.replaceAll('-', '');
+    const iconUrl = page.icon?.file?.url ?? page.icon?.external?.url
+      ?? page.icon?.custom_icon?.url;
     pcs.push({
       id, fileId: id.slice(-8),
+      icon: iconUrl
+        ? registerImage(`icon-${id.slice(-8)}`, iconUrl, { force: true, width: 512 }).src
+        : null,
       name: propText(page, 'Page'),
       slug: propText(page, 'Slug'),
       system: propText(page, 'System'),
@@ -299,8 +304,13 @@ async function fetchFromCache() {
   for (const row of pcRows) {
     const id = row.url.split('/').at(-1);
     const page = await read(`pc-pages/${id}.json`);
+    const iconUrl = page.icon?.file?.url ?? page.icon?.external?.url
+      ?? page.icon?.custom_icon?.url;
     pcs.push({
       id, fileId: id.slice(-8),
+      icon: iconUrl
+        ? registerImage(`icon-${id.slice(-8)}`, iconUrl, { force: true, width: 512 }).src
+        : null,
       name: clean(row.Page), slug: clean(row.Slug), system: row.System ?? '',
       sheetUrl: row['userDefined:URL'] ?? '',
       imgCredit: clean(row.imgTxt), imgCreditUrl: row.imgUrl ?? '',
