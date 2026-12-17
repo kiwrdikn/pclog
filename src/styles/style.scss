@@ -272,11 +272,11 @@ main {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 3px;
+  gap: 1px;
 
   @media (max-width: $breakpoint) {
     grid-template-columns: repeat(3, 1fr);
-    gap: 2px;
+    gap: 1px;
   }
 }
 
