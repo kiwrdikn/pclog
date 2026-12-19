@@ -20,7 +20,7 @@ src/
     Layout.astro             全ページ共通の骨格（サイドバー + 本文 + フッター）
   components/
     Sidebar.astro            左固定サイドバー
-    PcCard.astro             PC一覧のギャラリーカード
+    PcCard.astro             PC一覧のタイル（Notionのページアイコンを表示）
     ScenarioList.astro       シナリオ一覧（links=false でリンクなし）
     RulebookList.astro       ルルブ一覧
     NotionBlocks.astro       Notionブロックの再帰レンダラ
