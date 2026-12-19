@@ -43,9 +43,16 @@ const { pc, prev, next } = Astro.props;
       <section class="pc-scenarios">
         <h2>シナリオ履歴</h2>
         <ul>
-          {pc.scenarios.map((sc) => (
-            <li>{sc.name}</li>
-          ))}
+          {pc.scenarios.map((sc) => {
+            const others = (sc.pcs ?? []).filter((p) => p.fileId !== pc.fileId);
+            return (
+              <li>{sc.name}{others.length > 0 && (
+                <span class="scenario-pcs">（{others.map((p, i) => (
+                  <>{i > 0 && '、'}<a href={`/characters/${p.fileId}/`}>{p.name}</a></>
+                ))}）</span>
+              )}</li>
+            );
+          })}
         </ul>
       </section>
     )}

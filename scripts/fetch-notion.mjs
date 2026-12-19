@@ -100,9 +100,38 @@ function assemble({ pcs, played, own, rulebooks, site }) {
   for (const pc of pcs) {
     pc.scenarios = scenarios
       .filter((sc) => sc.pcs.some((p) => p.fileId === pc.fileId))
-      .map((sc) => ({ name: sc.name, system: sc.system }));
-    pc.thumb = firstImageThumb(pc.blocks);
+      .map((sc) => ({ name: sc.name, system: sc.system, pcs: sc.pcs }));
+    pc.thumb = pc.icon ?? firstImageThumb(pc.blocks);
   }
+  // 本文中の他PCへの内部リンク（メンション / Notion URL）はサイト内のPCページへ差し替える
+  const rewriteRich = (rich) => {
+    for (const r of rich ?? []) {
+      if (!r.href) continue;
+      const id = r.href.replaceAll('-', '').match(/[0-9a-f]{32}/)?.[0];
+      const target = id && pcById.get(id);
+      if (target) {
+        r.href = `/characters/${target.fileId}/`;
+        r.internal = true;
+      }
+    }
+  };
+  const rewriteBlocks = (blocks) => (blocks ?? []).flatMap((b) => {
+    rewriteRich(b.rich);
+    for (const item of b.items ?? []) rewriteRich(item);
+    if (b.children) b.children = rewriteBlocks(b.children);
+    for (const col of b.columns ?? []) col.children = rewriteBlocks(col.children);
+    if (b.type === 'pageLink') {
+      const target = pcById.get(b.pageId);
+      return target
+        ? [{ type: 'paragraph',
+             rich: [{ text: target.name, href: `/characters/${target.fileId}/`,
+                      internal: true }] }]
+        : [];
+    }
+    return [b];
+  });
+  for (const pc of pcs) pc.blocks = rewriteBlocks(pc.blocks);
+  if (site.intro) for (const rich of site.intro) rewriteRich(rich);
   return { pcs, played, own, rulebooks, site };
 }
 function firstImageThumb(blocks) {
@@ -206,6 +235,8 @@ async function fetchBlocks(notion, blockId) {
       out.push({ type: 'columns', columns });
     } else if (type === 'divider') {
       out.push({ type: 'divider' });
+    } else if (type === 'link_to_page' && body.page_id) {
+      out.push({ type: 'pageLink', pageId: body.page_id.replaceAll('-', '') });
     }
     // それ以外のブロック種別は現状 PClog では未使用のため無視
   }
@@ -221,8 +252,13 @@ async function fetchFromApi(token) {
   const pcs = [];
   for (const page of pcPages) {
     const id = page.id.replaceAll('-', '');
+    const iconUrl = page.icon?.file?.url ?? page.icon?.external?.url
+      ?? page.icon?.custom_icon?.url;
     pcs.push({
       id, fileId: id.slice(-8),
+      icon: iconUrl
+        ? registerImage(`icon-${id.slice(-8)}`, iconUrl, { force: true, width: 512 }).src
+        : null,
       name: propText(page, 'Page'),
       slug: propText(page, 'Slug'),
       system: propText(page, 'System'),
@@ -299,8 +335,13 @@ async function fetchFromCache() {
   for (const row of pcRows) {
     const id = row.url.split('/').at(-1);
     const page = await read(`pc-pages/${id}.json`);
+    const iconUrl = page.icon?.file?.url ?? page.icon?.external?.url
+      ?? page.icon?.custom_icon?.url;
     pcs.push({
       id, fileId: id.slice(-8),
+      icon: iconUrl
+        ? registerImage(`icon-${id.slice(-8)}`, iconUrl, { force: true, width: 512 }).src
+        : null,
       name: clean(row.Page), slug: clean(row.Slug), system: row.System ?? '',
       sheetUrl: row['userDefined:URL'] ?? '',
       imgCredit: clean(row.imgTxt), imgCreditUrl: row.imgUrl ?? '',

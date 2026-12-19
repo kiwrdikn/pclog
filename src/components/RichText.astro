@@ -8,6 +8,8 @@ const { rich = [] } = Astro.props;
   ));
   const inner = r.bold ? <strong>{text}</strong> : r.italic ? <em>{text}</em> : text;
   return r.href
-    ? <a href={r.href} target="_blank" rel="noopener">{inner}</a>
+    ? (r.internal
+        ? <a href={r.href}>{inner}</a>
+        : <a href={r.href} target="_blank" rel="noopener">{inner}</a>)
     : inner;
 })}
