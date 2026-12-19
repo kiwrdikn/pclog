@@ -15,7 +15,12 @@ import { played, own, groupBy } from '../lib/data.js';
         </>
       ))}
       <h2>自作シナリオ</h2>
-      <ScenarioList scenarios={own} />
+      {groupBy(own, 'system').map(([system, rows]) => (
+        <>
+          <h3>{system}</h3>
+          <ScenarioList scenarios={rows} />
+        </>
+      ))}
     </section>
   </main>
 </Layout>
