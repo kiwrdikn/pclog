@@ -1,5 +1,6 @@
 ---
-// シナリオ一覧。links=false のときはリンクを一切出さない（プレイ済シナリオ用）。
+// シナリオ一覧。links=false のときシナリオ名自体はリンクにしない（プレイ済シナリオ用）。
+// 参加PCは末尾に（PC名）の形で付け、名前はPCページへのリンクにする。
 const { scenarios, links = true } = Astro.props;
 ---
 <ul class="scenario-list">
@@ -10,12 +11,10 @@ const { scenarios, links = true } = Astro.props;
           ? <a href={sc.url} target="_blank" rel="noopener">{sc.name}</a>
           : sc.name}
       </span>
-      {links && sc.pcs.length > 0 && (
-        <span class="scenario-pcs">
-          {sc.pcs.map((pc, i) => (
-            <>{i > 0 && '、'}<a href={`/characters/${pc.fileId}/`}>{pc.name}</a></>
-          ))}
-        </span>
+      {sc.pcs.length > 0 && (
+        <span class="scenario-pcs">（{sc.pcs.map((pc, i) => (
+          <>{i > 0 && '、'}<a href={`/characters/${pc.fileId}/`}>{pc.name}</a></>
+        ))}）</span>
       )}
     </li>
   ))}
