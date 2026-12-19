@@ -23,7 +23,7 @@ const { blocks = [] } = Astro.props;
     case 'toggle':
       return (
         <details class="toggle">
-          <summary>{block.summary}</summary>
+          <summary class={block.level ? `toggle-heading toggle-heading-${block.level}` : undefined}>{block.summary}</summary>
           <Astro.self blocks={block.children} />
         </details>
       );

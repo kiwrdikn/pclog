@@ -209,9 +209,15 @@ async function fetchBlocks(notion, blockId) {
                    rich: richText(body.rich_text) });
       }
     } else if (type.startsWith('heading_')) {
-      out.push({ type: 'heading', level: Number(type.at(-1)) + 1,
-                 rich: richText(body.rich_text) });
-      if (block.has_children) out.push(...await fetchBlocks(notion, block.id));
+      const level = Number(type.at(-1)) + 1;
+      if (body.is_toggleable) {
+        out.push({ type: 'toggle', summary: plain(body.rich_text), level,
+                   children: block.has_children
+                     ? await fetchBlocks(notion, block.id) : [] });
+      } else {
+        out.push({ type: 'heading', level, rich: richText(body.rich_text) });
+        if (block.has_children) out.push(...await fetchBlocks(notion, block.id));
+      }
     } else if (type === 'bulleted_list_item' || type === 'numbered_list_item') {
       const item = richText(body.rich_text);
       const last = out.at(-1);
