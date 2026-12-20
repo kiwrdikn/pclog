@@ -15,6 +15,7 @@ src/
     index.astro              トップ（ヒーロー / PC一覧）
     scenario.astro           シナリオ（プレイ済 / 自作）
     rulebooks.astro          ルルブ所持状況
+    updates.astro            更新履歴（追加日ごとにキャラ / シナリオ / ルルブをまとめたフィード）
     characters/[id].astro    キャラ詳細（URLはNotionページID末尾8桁）
   layouts/
     Layout.astro             全ページ共通の骨格（サイドバー + 本文 + フッター）
