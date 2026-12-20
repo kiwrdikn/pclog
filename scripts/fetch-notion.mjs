@@ -132,7 +132,37 @@ function assemble({ pcs, played, own, rulebooks, site }) {
   });
   for (const pc of pcs) pc.blocks = rewriteBlocks(pc.blocks);
   if (site.intro) for (const rich of site.intro) rewriteRich(rich);
-  return { pcs, played, own, rulebooks, site };
+
+  // 更新履歴: 追加日（JST）ごとにまとめる。日付が分からないものは入れない
+  const jstDate = (iso) => {
+    const t = Date.parse(iso ?? '');
+    return Number.isNaN(t) ? null
+      : new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+  };
+  const byDate = new Map();
+  const addUpdate = (iso, item) => {
+    const date = jstDate(iso);
+    if (!date) return;
+    if (!byDate.has(date)) byDate.set(date, []);
+    byDate.get(date).push(item);
+  };
+  for (const pc of pcs) {
+    addUpdate(pc.createdAt,
+      { kind: 'pc', name: pc.name, system: pc.system, fileId: pc.fileId });
+    delete pc.createdAt;
+  }
+  for (const sc of scenarios) {
+    addUpdate(sc.createdAt, { kind: 'scenario', name: sc.name, system: sc.system });
+    delete sc.createdAt;
+  }
+  for (const rb of rulebooks) {
+    addUpdate(rb.createdAt, { kind: 'rulebook', name: rb.name });
+    delete rb.createdAt;
+  }
+  const updates = [...byDate.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([date, items]) => ({ date, items }));
+  return { pcs, played, own, rulebooks, site, updates };
 }
 function firstImageThumb(blocks) {
   for (const b of blocks ?? []) {
@@ -271,6 +301,7 @@ async function fetchFromApi(token) {
       sheetUrl: propText(page, 'URL'),
       imgCredit: propText(page, 'imgTxt'),
       imgCreditUrl: propText(page, 'imgUrl'),
+      createdAt: page.created_time,
       blocks: await fetchBlocks(notion, page.id),
     });
     console.log(`pc: ${pcs.at(-1).name}`);
@@ -283,6 +314,7 @@ async function fetchFromApi(token) {
     url: propText(page, 'URL'),
     characterIds: (prop(page, 'Character')?.relation ?? [])
       .map((r) => r.id.replaceAll('-', '')),
+    createdAt: page.created_time,
   }));
   const played = scenarioRows(await queryAll(notion, DATA_SOURCES.scenario, {
     and: [
@@ -296,6 +328,7 @@ async function fetchFromApi(token) {
   const rulebookPages = await queryAll(notion, DATA_SOURCES.rulebooks, undefined,
     [{ property: 'プレイ状況', direction: 'ascending' }]);
   const rulebooks = rulebookPages.map((page) => ({
+    createdAt: page.created_time,
     name: propText(page, 'システム名'),
     status: propText(page, 'プレイ状況'),
     supplements: propText(page, 'サプリ所持状況')
@@ -351,11 +384,13 @@ async function fetchFromCache() {
       name: clean(row.Page), slug: clean(row.Slug), system: row.System ?? '',
       sheetUrl: row['userDefined:URL'] ?? '',
       imgCredit: clean(row.imgTxt), imgCreditUrl: row.imgUrl ?? '',
+      createdAt: row['作成日時'] ?? null,
       blocks: parseCachedBlocks(page.text),
     });
   }
   const scenarioRows = (rows) => rows.map((r) => ({
     name: clean(r.name), system: r.system ?? '', memo: clean(r.memo),
+    createdAt: r['日付'] ?? null,
     url: r['userDefined:URL'] ?? '', characterIds: relIds(r.Character),
   }));
   const played = scenarioRows(await read('scenario-played.json'));

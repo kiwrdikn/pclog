@@ -1,0 +1,35 @@
+---
+// 更新履歴ページ。追加日ごとにまとめたフィード形式。
+import Layout from '../layouts/Layout.astro';
+import { updates } from '../lib/data.js';
+
+const KIND_LABEL = { pc: 'キャラ', scenario: 'シナリオ', rulebook: 'ルルブ' };
+const formatDate = (date) => date.replaceAll('-', '/');
+---
+<Layout title="更新履歴 | PClog">
+  <main>
+    <section class="section">
+      <h2>更新履歴</h2>
+      <ol class="update-feed">
+        {updates.map((entry) => (
+          <li class="update-entry">
+            <time datetime={entry.date}>{formatDate(entry.date)}</time>
+            <ul class="update-items">
+              {entry.items.map((item) => (
+                <li>
+                  <span class={`update-kind update-kind-${item.kind}`}>
+                    {KIND_LABEL[item.kind]}
+                  </span>
+                  {item.fileId
+                    ? <a href={`/characters/${item.fileId}/`}>{item.name}</a>
+                    : <span>{item.name}</span>}
+                  {item.system && <span class="update-system">{item.system}</span>}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </section>
+  </main>
+</Layout>
