@@ -1,12 +1,51 @@
 ---
-// 左固定サイドバー（モバイルでは上部バーになる。スタイルは style.scss）
+// 左固定サイドバー（モバイルでは上部バー + ハンバーガーで横からメニューを出す。
+// スタイルは style.scss）
+const pathname = Astro.url.pathname;
+const navItems = [
+  { href: '/', label: 'Character' },
+  { href: '/scenario/', label: 'Scenario' },
+  { href: '/rulebooks/', label: 'Rulebooks' },
+  { href: '/updates/', label: 'Updates' },
+  { href: '/links/', label: 'Links' },
+];
+const isCurrent = (href) => href === '/'
+  ? pathname === '/' || pathname.startsWith('/characters/')
+  : pathname.startsWith(href);
 ---
 <aside class="site-sidebar">
   <a class="site-title" href="/">PC<span>log</span></a>
-  <nav>
-    <a href="/">Character</a>
-    <a href="/scenario/">Scenario</a>
-    <a href="/rulebooks/">Rulebooks</a>
-    <a href="/updates/">Updates</a>
+  <button class="menu-button" type="button" aria-label="メニューを開く"
+          aria-expanded="false" aria-controls="site-nav">
+    <span></span><span></span><span></span>
+  </button>
+  <div class="menu-backdrop" hidden></div>
+  <nav id="site-nav">
+    {navItems.map(({ href, label }) => (
+      <a href={href}
+         class:list={{ 'is-current': isCurrent(href) }}
+         aria-current={isCurrent(href) ? 'page' : undefined}>
+        <span>{label}</span>
+      </a>
+    ))}
   </nav>
 </aside>
+<script>
+  const sidebar = document.querySelector('.site-sidebar');
+  const button = sidebar?.querySelector('.menu-button');
+  const backdrop = sidebar?.querySelector('.menu-backdrop');
+  const setOpen = (open) => {
+    sidebar.classList.toggle('menu-open', open);
+    button.setAttribute('aria-expanded', String(open));
+    button.setAttribute('aria-label', open ? 'メニューを閉じる' : 'メニューを開く');
+    backdrop.hidden = !open;
+  };
+  button?.addEventListener('click', () =>
+    setOpen(!sidebar.classList.contains('menu-open')));
+  backdrop?.addEventListener('click', () => setOpen(false));
+  sidebar?.querySelectorAll('nav a').forEach((a) =>
+    a.addEventListener('click', () => setOpen(false)));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setOpen(false);
+  });
+</script>

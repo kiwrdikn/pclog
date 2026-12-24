@@ -1,0 +1,28 @@
+---
+// リンクページ。Notion「リンク」データベースが元データ。
+// バナー画像（ファイル&メディア）があればそれを、無ければサイト名を表示する。
+import Layout from '../layouts/Layout.astro';
+import { links } from '../lib/data.js';
+---
+<Layout title="リンク | PClog">
+  <main>
+    <section class="section">
+      <h2>リンク</h2>
+      <ul class="link-list">
+        {links.map((link) => (
+          <li class={link.banner ? undefined : 'no-banner'}>
+            <a class="link-banner" href={link.url} target="_blank" rel="noopener">
+              {link.banner
+                ? <img src={link.banner} alt={link.name} loading="lazy" />
+                : <span class="link-name">{link.name}</span>}
+            </a>
+            <div class="link-text">
+              <a href={link.url} target="_blank" rel="noopener">{link.name}</a>
+              {link.description && <p>{link.description}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  </main>
+</Layout>
