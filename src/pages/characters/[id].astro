@@ -23,17 +23,15 @@ const { pc, prev, next } = Astro.props;
     <p class="pc-links">
       {pc.system}
       {pc.sheetUrl && (
-        <> / <a href={pc.sheetUrl} target="_blank" rel="noopener">キャラクターシート</a></>
+        <> / <a href={pc.sheetUrl} target="_blank" rel="noopener">キャラシ</a></>
       )}
       {pc.imgCredit && (
-        <> / 画像:{' '}
-          {pc.imgCreditUrl
-            ? <a href={pc.imgCreditUrl} target="_blank" rel="noopener">{pc.imgCredit}</a>
-            : pc.imgCredit}
-        </>
+        <> / {pc.imgCreditUrl
+          ? <a href={pc.imgCreditUrl} target="_blank" rel="noopener">{pc.imgCredit}</a>
+          : pc.imgCredit}</>
       )}
-      {pc.gender && <> / 性別: {pc.gender}</>}
-      {pc.occupation && <> / 職業: {pc.occupation}</>}
+      {pc.gender && <> / {pc.gender}</>}
+      {pc.occupation && <> / {pc.occupation}</>}
       {pc.status && <> / {pc.status}</>}
     </p>
     <div class="pc-body">
