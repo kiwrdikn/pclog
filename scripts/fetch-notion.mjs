@@ -20,6 +20,8 @@ const DATA_SOURCES = {
   pclist: '7b847502-e492-46c6-ba44-467f8fd285ef',
   scenario: '78d25668-34b8-4efc-a45b-eb25c3e32e9e',
   rulebooks: '33741dc9-f3cb-4af6-8135-d99ef73b9326',
+  tags: '44026f3f-f2e7-800d-bc68-000b7a4f3484',
+  links: '44026f3f-f2e7-80e0-a6a1-000b5dba2134',
 };
 
 await fs.mkdir(DATA_DIR, { recursive: true });
@@ -87,7 +89,7 @@ async function buildFavicon() {
 }
 
 // ---------- 共通: 正規化データの組み立て ----------
-function assemble({ pcs, played, own, rulebooks, site }) {
+function assemble({ pcs, played, own, rulebooks, site, links = [] }) {
   const pcById = new Map(pcs.map((pc) => [pc.id, pc]));
   const scenarios = [...played, ...own];
   for (const sc of scenarios) {
@@ -162,7 +164,7 @@ function assemble({ pcs, played, own, rulebooks, site }) {
   const updates = [...byDate.entries()]
     .sort((a, b) => b[0].localeCompare(a[0]))
     .map(([date, items]) => ({ date, items }));
-  return { pcs, played, own, rulebooks, site, updates };
+  return { pcs, played, own, rulebooks, site, updates, links };
 }
 function firstImageThumb(blocks) {
   for (const b of blocks ?? []) {
@@ -285,6 +287,11 @@ async function fetchFromApi(token) {
   const pcPages = await queryAll(notion, DATA_SOURCES.pclist,
     { property: 'Published', checkbox: { equals: true } },
     [{ timestamp: 'created_time', direction: 'descending' }]);
+  const tagPages = await queryAll(notion, DATA_SOURCES.tags);
+  const tagName = new Map(tagPages.map((page) => [
+    page.id.replaceAll('-', ''),
+    plain(Object.values(page.properties).find((p) => p.type === 'title')?.title),
+  ]));
   const pcs = [];
   for (const page of pcPages) {
     const id = page.id.replaceAll('-', '');
@@ -298,9 +305,14 @@ async function fetchFromApi(token) {
       name: propText(page, 'Page'),
       slug: propText(page, 'Slug'),
       system: propText(page, 'System'),
-      sheetUrl: propText(page, 'URL'),
+      sheetUrl: prop(page, 'キャラシ非公開')?.checkbox ? '' : propText(page, 'URL'),
       imgCredit: propText(page, 'imgTxt'),
       imgCreditUrl: propText(page, 'imgUrl'),
+      gender: propText(page, '性別'),
+      occupation: propText(page, '職業'),
+      status: propText(page, '状況'),
+      tags: (prop(page, 'tag')?.relation ?? [])
+        .map((r) => tagName.get(r.id.replaceAll('-', ''))).filter(Boolean),
       createdAt: page.created_time,
       blocks: await fetchBlocks(notion, page.id),
     });
@@ -335,6 +347,21 @@ async function fetchFromApi(token) {
       .split('\n').map((s) => s.replace(/^[•・\s]+/, '').trim()).filter(Boolean),
   }));
 
+  const linkPages = await queryAll(notion, DATA_SOURCES.links);
+  const links = linkPages.map((page) => {
+    const file = prop(page, 'ファイル&メディア')?.files?.[0];
+    const bannerUrl = file?.file?.url ?? file?.external?.url;
+    const id = page.id.replaceAll('-', '');
+    return {
+      name: propText(page, 'Name'),
+      url: propText(page, 'url'),
+      description: propText(page, '説明'),
+      banner: bannerUrl
+        ? registerImage(`link-${id.slice(-8)}`, bannerUrl, { force: true }).src
+        : null,
+    };
+  }).filter((link) => link.url);
+
   const topPage = await notion.pages.retrieve({ page_id: TOP_PAGE_ID });
   const titleProp = Object.values(topPage.properties).find((p) => p.type === 'title');
   const topBlocks = await fetchBlocks(notion, TOP_PAGE_ID);
@@ -353,7 +380,7 @@ async function fetchFromApi(token) {
     ? registerImage('hero-cover', coverUrl, { force: true, width: 1920 }).src
     : null;
   console.log(`hero cover: ${cover ?? 'なし（Notion側にカバー未設定？）'}`);
-  return assemble({ pcs, played, own, rulebooks,
+  return assemble({ pcs, played, own, rulebooks, links,
     site: { title: plain(titleProp?.title), intro, cover } });
 }
 
@@ -384,6 +411,7 @@ async function fetchFromCache() {
       name: clean(row.Page), slug: clean(row.Slug), system: row.System ?? '',
       sheetUrl: row['userDefined:URL'] ?? '',
       imgCredit: clean(row.imgTxt), imgCreditUrl: row.imgUrl ?? '',
+      gender: '', occupation: '', status: '', tags: [],
       createdAt: row['作成日時'] ?? null,
       blocks: parseCachedBlocks(page.text),
     });
@@ -412,7 +440,7 @@ async function fetchFromCache() {
     if (text.startsWith('#') || text.startsWith('<')) break;
     intro.push(inlineRich(text));
   }
-  return assemble({ pcs, played, own, rulebooks, site: { title: top.title ?? 'PClog', intro, cover: null } });
+  return assemble({ pcs, played, own, rulebooks, links: [], site: { title: top.title ?? 'PClog', intro, cover: null } });
 }
 
 // Notion-flavored Markdown（キャッシュ形式）の簡易パーサ

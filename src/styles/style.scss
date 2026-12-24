@@ -84,22 +84,88 @@ img { max-width: 100%; height: auto; display: block; }
     color: var(--muted);
   }
 
+  .menu-button, .menu-backdrop { display: none; }
+
   nav {
     display: flex;
     flex-direction: column;
     gap: .4rem;
 
     a {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
       padding: .55rem .8rem;
       margin: 0 -.8rem;
       color: var(--sidebar-text);
       letter-spacing: .08em;
-      border-left: 3px solid transparent;
-      &:hover {
-        text-decoration: none;
-        border-left-color: var(--accent);
-        background: linear-gradient(90deg, rgba(247, 37, 133, .28), transparent);
+      transition: color .25s ease;
+
+      span {
+        display: inline-block;
+        transition:
+          transform .3s cubic-bezier(.22, 1, .36, 1),
+          letter-spacing .3s cubic-bezier(.22, 1, .36, 1);
+      }
+
+      // ホバー／カレント時のピンクのグラデーション
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(90deg, rgba(247, 37, 133, .3), transparent 80%);
+        opacity: 0;
+        transform: scaleX(0);
+        transform-origin: left;
+        transition:
+          transform .34s cubic-bezier(.22, 1, .36, 1),
+          opacity .25s ease;
+      }
+
+      // 左端のアクセントバー
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 3px;
+        background: var(--accent);
+        transform: scaleY(0);
+        transition: transform .25s cubic-bezier(.22, 1, .36, 1);
+      }
+
+      &.is-current {
         color: #fff;
+        font-weight: 700;
+        &::before { opacity: .62; transform: scaleX(1); }
+        &::after { transform: scaleY(1); }
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+        text-decoration: none;
+        color: #fff;
+        &::before { opacity: 1; transform: scaleX(1); }
+        &::after { transform: scaleY(1); }
+      }
+
+      // PC表示のホバーだけ、背景が左から流れ込んで文字が少し進む
+      @media (min-width: $breakpoint + 1px) and (hover: hover) {
+        &:hover {
+          text-decoration: none;
+          color: #fff;
+          span {
+            transform: translateX(5px);
+            letter-spacing: .12em;
+          }
+          &::before { opacity: 1; transform: scaleX(1); }
+          &::after { transform: scaleY(1); }
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        &, span, &::before, &::after { transition: none; }
       }
     }
   }
@@ -124,11 +190,70 @@ main {
 
 @media (max-width: $breakpoint) {
   .site-sidebar {
-    position: static;
+    position: sticky;
+    top: 0;
+    z-index: 60;
     width: auto;
-    padding: 1.2rem 1.5rem;
+    padding: .4rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     .site-subtitle { margin-bottom: 1rem; }
-    nav { flex-direction: row; flex-wrap: wrap; }
+
+    // ハンバーガー（SPのみ）。メニューは左からスライドインする
+    .site-title { position: relative; z-index: 70; }
+    .menu-button {
+      position: relative;
+      z-index: 70;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      width: 44px;
+      height: 44px;
+      padding: 10px;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      span {
+        display: block;
+        height: 2px;
+        background: var(--sidebar-text);
+        transition: transform .25s ease, opacity .25s ease;
+      }
+    }
+    &.menu-open .menu-button span {
+      &:nth-child(1) { transform: translateY(8px) rotate(45deg); }
+      &:nth-child(2) { opacity: 0; }
+      &:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
+    }
+
+    .menu-backdrop {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(8, 22, 30, .5);
+      &[hidden] { display: none; }
+    }
+
+    nav {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 50;
+      width: min(72vw, 280px);
+      padding: 5.5rem 1.6rem 2rem;
+      background: var(--sidebar-bg);
+      background-image: linear-gradient(
+        135deg, transparent calc(100% - 56px),
+        var(--accent) calc(100% - 56px), var(--accent) calc(100% - 40px),
+        transparent calc(100% - 40px));
+      box-shadow: 4px 0 24px rgba(8, 22, 30, .35);
+      transform: translateX(-105%);
+      transition: transform .28s ease;
+      a { font-size: 1.05rem; padding: .8rem; }
+    }
+    &.menu-open nav { transform: translateX(0); }
   }
   .page { margin-left: 0; }
   main { padding: 0 1.2rem; }
@@ -272,11 +397,10 @@ main {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 1px;
+  gap: 0;
 
   @media (max-width: $breakpoint) {
     grid-template-columns: repeat(3, 1fr);
-    gap: 1px;
   }
 }
 
@@ -419,7 +543,6 @@ main {
   padding-bottom: 1.2rem;
   border-bottom: 1px solid var(--line);
   font-size: .9rem;
-  .pc-credit { color: var(--muted); }
 }
 
 .pc-body {
@@ -475,6 +598,14 @@ main {
   }
 }
 
+.pc-tags {
+  margin: 1.2rem 0 0;
+  text-align: right;
+  color: var(--muted);
+  font-size: .9rem;
+  letter-spacing: .04em;
+}
+
 .prev-next {
   display: flex;
   justify-content: space-between;
@@ -486,20 +617,44 @@ main {
   }
 }
 
-// ---------- 更新履歴 ----------
+// ---------- 更新履歴（タイムライン） ----------
 .update-feed {
   list-style: none;
   margin: 1rem 0 0;
-  padding: 0;
+  padding: 0 0 0 1.6rem;
+  position: relative;
+
+  // 縦のライン
+  &::before {
+    content: "";
+    position: absolute;
+    top: .6rem;
+    bottom: .6rem;
+    left: .35rem;
+    width: 1px;
+    background: var(--line);
+  }
 
   .update-entry {
+    position: relative;
     display: flex;
-    gap: 1.4rem;
-    padding: 1rem 0;
-    border-top: 1px solid var(--line);
+    gap: 1rem;
+    padding: .9rem 0;
+
+    // ライン上のドット（日付の1行目の中央に合わせる）
+    &::before {
+      content: "";
+      position: absolute;
+      top: calc(.9rem + .88rem * .9 - 3px);
+      left: calc(-1.6rem + 3px);
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
 
     time {
-      flex: 0 0 6.5em;
+      flex: 0 0 auto;
       color: var(--muted);
       font-size: .88rem;
       letter-spacing: .04em;
@@ -529,4 +684,42 @@ main {
   @media (max-width: $breakpoint) {
     .update-entry { flex-direction: column; gap: .3rem; }
   }
+}
+
+// ---------- リンク ----------
+.link-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem 1.6rem;
+    padding: 1.1rem 0;
+    border-top: 1px solid var(--line);
+    &:last-child { border-bottom: 1px solid var(--line); }
+  }
+
+  .link-banner {
+    flex: 0 0 auto;
+    img { max-width: min(468px, 100%); }
+    .link-name {
+      display: inline-block;
+      font-family: var(--serif);
+      font-size: 1.25rem;
+      letter-spacing: .05em;
+      color: var(--text);
+      border-left: 3px solid var(--accent);
+      padding-left: .7rem;
+    }
+    &:hover { text-decoration: none; .link-name { color: var(--accent); } }
+  }
+
+  .link-text {
+    p { margin: .15rem 0 0; color: var(--muted); font-size: .9rem; }
+  }
+  // バナーが無いときは左のサイト名と重複するので、右のリンクは出さない
+  .no-banner .link-text a { display: none; }
 }

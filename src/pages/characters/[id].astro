@@ -20,22 +20,22 @@ const { pc, prev, next } = Astro.props;
       {pc.slug && <span class="pc-slug">{pc.slug}</span>}
       {pc.name}
     </h1>
-    {(pc.sheetUrl || pc.imgCredit) && (
-      <p class="pc-links">
-        {pc.system} / 
-        {pc.sheetUrl && (
-          <a href={pc.sheetUrl} target="_blank" rel="noopener">キャラクターシート</a>
-        )}
-        {pc.sheetUrl && pc.imgCredit && ' / '}
-        {pc.imgCredit && (
-          <span class="pc-credit">画像:{' '}
-            {pc.imgCreditUrl
-              ? <a href={pc.imgCreditUrl} target="_blank" rel="noopener">{pc.imgCredit}</a>
-              : pc.imgCredit}
-          </span>
-        )}
-      </p>
-    )}
+    <p class="pc-links">
+      {pc.system}
+      {pc.sheetUrl && (
+        <> / <a href={pc.sheetUrl} target="_blank" rel="noopener">キャラクターシート</a></>
+      )}
+      {pc.imgCredit && (
+        <> / 画像:{' '}
+          {pc.imgCreditUrl
+            ? <a href={pc.imgCreditUrl} target="_blank" rel="noopener">{pc.imgCredit}</a>
+            : pc.imgCredit}
+        </>
+      )}
+      {pc.gender && <> / 性別: {pc.gender}</>}
+      {pc.occupation && <> / 職業: {pc.occupation}</>}
+      {pc.status && <> / {pc.status}</>}
+    </p>
     <div class="pc-body">
       <NotionBlocks blocks={pc.blocks} />
     </div>
@@ -43,18 +43,12 @@ const { pc, prev, next } = Astro.props;
       <section class="pc-scenarios">
         <h2>シナリオ履歴</h2>
         <ul>
-          {pc.scenarios.map((sc) => {
-            const others = (sc.pcs ?? []).filter((p) => p.fileId !== pc.fileId);
-            return (
-              <li>{sc.name}{others.length > 0 && (
-                <span class="scenario-pcs">（{others.map((p, i) => (
-                  <>{i > 0 && '、'}<a href={`/characters/${p.fileId}/`}>{p.name}</a></>
-                ))}）</span>
-              )}</li>
-            );
-          })}
+          {pc.scenarios.map((sc) => <li>{sc.name}</li>)}
         </ul>
       </section>
+    )}
+    {pc.tags?.length > 0 && (
+      <p class="pc-tags">tag: {pc.tags.join(' / ')}</p>
     )}
     <nav class="prev-next">
       {prev && <a class="prev" href={`/characters/${prev.fileId}/`}>← {prev.name}</a>}

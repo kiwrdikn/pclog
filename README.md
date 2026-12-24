@@ -16,11 +16,12 @@ src/
     scenario.astro           シナリオ（プレイ済 / 自作）
     rulebooks.astro          ルルブ所持状況
     updates.astro            更新履歴（追加日ごとにキャラ / シナリオ / ルルブをまとめたフィード）
+    links.astro              リンク（リンクDBのバナー / サイト名と説明）
     characters/[id].astro    キャラ詳細（URLはNotionページID末尾8桁）
   layouts/
     Layout.astro             全ページ共通の骨格（サイドバー + 本文 + フッター）
   components/
-    Sidebar.astro            左固定サイドバー
+    Sidebar.astro            左固定サイドバー（SPでは上部バー + ハンバーガーメニュー、カレント表示あり）
     PcCard.astro             PC一覧のタイル（Notionのページアイコンを表示）
     ScenarioList.astro       シナリオ一覧（links=false でリンクなし）
     RulebookList.astro       ルルブ一覧
@@ -34,6 +35,7 @@ src/
     data.js                  生成JSONの読み込みとシステム色・グループ化ヘルパー
   data/                      ※生成物（git管理外）
     pcs.json / played.json / own.json / rulebooks.json
+    site.json / updates.json / links.json
 scripts/
   fetch-notion.mjs           Notion取得 → src/data/*.json + public/images/ 生成
 public/
@@ -52,12 +54,16 @@ JavaScript/TypeScriptを書ける形式。
 ## データの流れ
 
 ```
-Notion（PClog配下の3データベース）
+Notion（PClog配下の5データベース）
   │  scripts/fetch-notion.mjs が公式APIで取得
   │  - PClist: Published チェック済みのみ、作成日時降順
+  │            性別 / 職業 / 状況 / tag も取得。「キャラシ非公開」チェック済みは
+  │            キャラシURLを空として扱う
   │  - scenario: プレイ済 = 一般公開 かつ Character 紐付けあり
   │              自作 = status が「大根の自作」
   │  - 手持ちルルブ一覧: プレイ状況順
+  │  - tags: PClist の tag リレーション先をタグ名に解決
+  │  - リンク: サイト名 / URL / 説明 / バナー画像（URL空欄は除外）
   │  - キャラ詳細ページのブロックと画像も取得し、画像は webp 化
   │  - トップページのタイトル・紹介文・カバー画像も取得（ヒーローに反映）。ページアイコンは favicon になる
   ▼
@@ -94,5 +100,5 @@ npm run build   # Notion取得 + dist/ へ静的生成
 
 - コンテンツ: Notion を書き換えて、GitHub の Actions タブから
   「Deploy to GitHub Pages」を手動実行（Run workflow）
-- デザイン/構造: develop ブランチで編集して PR → main へマージで自動デプロイ
+- デザイン/構造: main からブランチを切って編集し、PR → main へマージで自動デプロイ
   （GitHub Pages にプレビューURLは無いので、確認はローカルの npm run dev で）
