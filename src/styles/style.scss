@@ -600,10 +600,18 @@ main {
 
 .pc-tags {
   margin: 1.2rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
   text-align: right;
   color: var(--muted);
   font-size: .9rem;
   letter-spacing: .04em;
+}
+
+// シナリオ履歴の最後の罫線と二重にならないようにする
+.pc-scenarios + .pc-tags {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .prev-next {
