@@ -2,11 +2,77 @@
 // トップページ: ヒーロー / PC一覧（シナリオとルルブは別ページ）
 import Layout from '../layouts/Layout.astro';
 import PcCard from '../components/PcCard.astro';
-import { pcs, site } from '../lib/data.js';
+import { pcs, site, tagKey, groupTags } from '../lib/data.js';
 import RichText from '../components/RichText.astro';
 
-const systems = [...new Set(pcs.map((pc) => pc.system).filter(Boolean))];
-const countBySystem = (s) => pcs.filter((pc) => pc.system === s).length;
+// --- 絞り込みの選択肢（実際に付いているものだけ出す） ---
+const countBy = (rows, key) => {
+  const counts = new Map();
+  for (const row of rows) {
+    const k = key(row);
+    if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return counts;
+};
+const systemCounts = countBy(pcs, (pc) => pc.system);
+const systems = [...systemCounts.keys()];
+const statusCounts = countBy(pcs, (pc) => pc.status);
+const statuses = ['ロスト', '継続可', ...statusCounts.keys()]
+  .filter((s, i, all) => statusCounts.has(s) && all.indexOf(s) === i);
+
+// タグは使用件数付きで、PC特徴タグはカテゴリ別、
+// システム固有タグはシステム→カテゴリの二段でまとめる
+const tagCounts = new Map();
+for (const pc of pcs) {
+  for (const tag of pc.tags ?? []) {
+    const key = tagKey(tag);
+    if (!tagCounts.has(key)) tagCounts.set(key, { ...tag, count: 0 });
+    tagCounts.get(key).count++;
+  }
+}
+const usedTags = [...tagCounts.values()];
+const sortGroup = (group) => ({
+  ...group,
+  tags: [...group.tags].sort((a, b) =>
+    b.count - a.count || a.name.localeCompare(b.name, 'ja')),
+  total: group.tags.reduce((sum, tag) => sum + tag.count, 0),
+});
+const commonTagGroups = groupTags(
+  usedTags.filter((tag) => tag.kind !== 'システム固有'))
+  .map(sortGroup)
+  .sort((a, b) => b.total - a.total);
+const systemTagGroups = systems
+  .map((system) => ({
+    system,
+    groups: groupTags(usedTags.filter(
+      (tag) => tag.kind === 'システム固有' && tag.system === system))
+      .map(sortGroup)
+      .sort((a, b) => b.total - a.total),
+  }))
+  .filter(({ groups }) => groups.length > 0);
+// PCのシステム名と一致しないシステム固有タグがあっても落とさない
+for (const group of groupTags(usedTags.filter(
+  (tag) => tag.kind === 'システム固有' && !systems.includes(tag.system)))) {
+  const entry = systemTagGroups.find(({ system }) => system === group.system);
+  if (entry) entry.groups.push(sortGroup(group));
+  else systemTagGroups.push({ system: group.system, groups: [sortGroup(group)] });
+}
+const facetOf = (group) => JSON.stringify([group.system, group.category]);
+
+// --- フリーワード検索の対象テキスト（本文・シナリオ名・タグまで含む） ---
+const blockText = (blocks) => (blocks ?? []).flatMap((block) => [
+  ...(block.rich ?? []).map((r) => r.text),
+  ...(block.items ?? []).flatMap((item) => item.map((r) => r.text)),
+  block.summary ?? '',
+  blockText(block.children),
+  ...(block.columns ?? []).map((col) => blockText(col.children)),
+]).join(' ');
+const searchTextOf = (pc) => [
+  pc.name, pc.slug, pc.system, pc.gender, pc.occupation, pc.status,
+  ...(pc.tags ?? []).flatMap((tag) => [tag.name, tag.category, tag.system]),
+  ...(pc.scenarios ?? []).map((sc) => sc.name),
+  blockText(pc.blocks),
+].filter(Boolean).join(' ');
 ---
 <Layout title="PClog">
   <section class="hero" style={site.cover ? { '--hero-cover': `url("${site.cover}")` } : undefined}>
@@ -18,47 +84,282 @@ const countBySystem = (s) => pcs.filter((pc) => pc.system === s).length;
   <main>
 
     <section id="pc" class="section">
-      <h2>PC一覧</h2>
-      <div class="pc-tools">
-        <label class="system-select"><span>システム</span>
-          <select id="pc-system">
-            <option value="">すべてのシステム（{pcs.length}）</option>
-            {systems.map((s) => (
-              <option value={s}>{s}（{countBySystem(s)}）</option>
-            ))}
-          </select>
-        </label>
-        <label class="search-box"><span>検索</span>
-          <input type="search" id="pc-search" placeholder="名前・二つ名・システム" />
-        </label>
+      <div class="pc-heading">
+        <h2>PC一覧</h2>
+        <button
+          type="button"
+          id="pc-filter-toggle"
+          class="pc-filter-toggle"
+          aria-expanded="false"
+          aria-controls="pc-filter-panel"
+          aria-label="検索・絞り込みを開く"
+          title="検索・絞り込み"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none"
+            stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"
+            aria-hidden="true">
+            <path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" />
+          </svg>
+          <span class="pc-filter-badge" id="pc-filter-badge" hidden></span>
+        </button>
       </div>
+
+      <div id="pc-filter-panel" class="pc-filter-panel" hidden>
+        <div class="pc-filter-head">
+          <label class="filter-label" for="pc-search">検索</label>
+          <div class="pc-filter-search">
+            <div class="search-field">
+              <span class="selected-chips" id="selected-chips"></span>
+              <input type="search" id="pc-search" />
+            </div>
+            <p class="pc-count" id="pc-count">{pcs.length} / {pcs.length}件</p>
+            <button type="button" id="pc-filter-clear" class="pc-filter-clear">
+              クリア
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-tabs" role="tablist" aria-label="絞り込みの種類">
+          <button type="button" role="tab" id="filter-tab-system"
+            class="filter-tab" aria-selected="true"
+            aria-controls="filter-panel-system" data-tab="system">
+            システム<span class="filter-selected" hidden></span>
+          </button>
+          <button type="button" role="tab" id="filter-tab-feature"
+            class="filter-tab" aria-selected="false"
+            aria-controls="filter-panel-feature" data-tab="feature">
+            PC特徴<span class="filter-selected" hidden></span>
+          </button>
+          <button type="button" role="tab" id="filter-tab-specific"
+            class="filter-tab" aria-selected="false"
+            aria-controls="filter-panel-specific" data-tab="specific">
+            システム固有<span class="filter-selected" hidden></span>
+          </button>
+        </div>
+
+        <div class="filter-tab-panel" role="tabpanel" id="filter-panel-system"
+          aria-labelledby="filter-tab-system" data-tab-panel="system">
+          <div class="filter-group">
+            <h3>システム</h3>
+            <div class="filter-chips">
+              {systems.map((system) => (
+                <label class="filter-chip">
+                  <input type="checkbox" data-filter="system" value={system} />
+                  <span>{system}</span>
+                  <span class="filter-count">{systemCounts.get(system)}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          {statuses.length > 0 && (
+            <div class="filter-group">
+              <h3>状況</h3>
+              <div class="filter-chips">
+                {statuses.map((status) => (
+                  <label class="filter-chip">
+                    <input type="checkbox" data-filter="status" value={status} />
+                    <span>{status}</span>
+                    <span class="filter-count">{statusCounts.get(status)}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div class="filter-tab-panel" role="tabpanel" id="filter-panel-feature"
+          aria-labelledby="filter-tab-feature" data-tab-panel="feature" hidden>
+          {commonTagGroups.map((group) => (
+            <div class="filter-group">
+              <h3>{group.category || 'タグ'}</h3>
+              <div class="filter-chips">
+                {group.tags.map((tag) => (
+                  <label class="filter-chip">
+                    <input type="checkbox" data-filter="tag"
+                      data-facet={facetOf(group)} value={tagKey(tag)} />
+                    <span>{tag.name}</span>
+                    <span class="filter-count">{tag.count}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div class="filter-tab-panel" role="tabpanel" id="filter-panel-specific"
+          aria-labelledby="filter-tab-specific" data-tab-panel="specific" hidden>
+          <div class="filter-system-list">
+            {systemTagGroups.map(({ system, groups }) => (
+              <details class="filter-system" data-accordion="filter">
+                <summary>{system}<span class="filter-selected" hidden></span></summary>
+                <div class="filter-system-groups">
+                  {groups.map((group) => (
+                    <div class="filter-group">
+                      <div class="filter-chips">
+                        {group.tags.map((tag) => (
+                          <label class="filter-chip">
+                            <input type="checkbox" data-filter="tag"
+                              data-facet={facetOf(group)} value={tagKey(tag)} />
+                            <span>{tag.name}</span>
+                            <span class="filter-count">{tag.count}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            ))}
+          </div>
+        </div>
+      </div>
+
       <ul class="pc-grid">
-        {pcs.map((pc) => <PcCard pc={pc} />)}
+        {pcs.map((pc) => <PcCard pc={pc} searchText={searchTextOf(pc)} />)}
       </ul>
-      <p class="pc-empty" id="pc-empty" hidden>該当するPCがいないよ〜</p>
+      <p class="pc-empty" id="pc-empty" hidden>該当なし</p>
     </section>
 
   </main>
 </Layout>
 
 <script>
-  // PC一覧のシステム絞り込み + テキスト検索
-  const systemSelect = document.getElementById('pc-system');
+  // PC一覧の検索・絞り込み。
+  // システム / 状況は選択したもののどれかに一致（OR）、
+  // タグは同じカテゴリ内はOR・カテゴリをまたぐとAND、
+  // フリーワードは空白区切りでAND。全部の条件を重ねて絞る。
+  const toggle = document.getElementById('pc-filter-toggle');
+  const panel = document.getElementById('pc-filter-panel');
+  const badge = document.getElementById('pc-filter-badge');
   const search = document.getElementById('pc-search');
+  const count = document.getElementById('pc-count');
+  const clear = document.getElementById('pc-filter-clear');
   const cards = document.querySelectorAll('.pc-card');
   const empty = document.getElementById('pc-empty');
+  const checkboxes = panel.querySelectorAll('input[type="checkbox"]');
+  const selectedChips = document.getElementById('selected-chips');
+
+  // 選択中の条件を検索欄の中に×付きチップで並べる（押すと解除）
+  function renderSelected() {
+    selectedChips.replaceChildren();
+    checkboxes.forEach((box) => {
+      if (!box.checked) return;
+      const label = box.closest('label')
+        .querySelector('span').textContent;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'selected-chip';
+      chip.textContent = label;
+      chip.setAttribute('aria-label', `${label}の絞り込みを解除`);
+      const remove = document.createElement('span');
+      remove.textContent = '×';
+      remove.setAttribute('aria-hidden', 'true');
+      chip.append(remove);
+      chip.addEventListener('click', () => {
+        box.checked = false;
+        apply();
+      });
+      selectedChips.append(chip);
+    });
+  }
+  const accordions = panel.querySelectorAll('details[data-accordion]');
+  const tabs = panel.querySelectorAll('.filter-tab');
+  const tabPanels = panel.querySelectorAll('.filter-tab-panel');
+
+  // システム / PC特徴 / システム固有 のタブ切り替え
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      tabs.forEach((other) =>
+        other.setAttribute('aria-selected', String(other === tab)));
+      tabPanels.forEach((tabPanel) => {
+        tabPanel.hidden = tabPanel.dataset.tabPanel !== tab.dataset.tab;
+      });
+    });
+  });
+
+  // 開閉は同じ階層で1つだけ開く（他を開いたら閉じる）
+  accordions.forEach((details) => {
+    details.addEventListener('toggle', () => {
+      if (!details.open) return;
+      accordions.forEach((other) => {
+        if (other !== details
+          && other.dataset.accordion === details.dataset.accordion) {
+          other.open = false;
+        }
+      });
+    });
+  });
+
+  toggle.addEventListener('click', () => {
+    const open = panel.hidden;
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label',
+      open ? '検索・絞り込みを閉じる' : '検索・絞り込みを開く');
+  });
 
   function apply() {
-    const keyword = search.value.trim().toLowerCase();
+    const keywords = search.value.trim().toLowerCase()
+      .split(/[\s　]+/).filter(Boolean);
+    const systems = new Set();
+    const statuses = new Set();
+    const tagFacets = new Map(); // facet -> 選択したタグキーの集合
+    let active = keywords.length > 0 ? 1 : 0;
+    checkboxes.forEach((box) => {
+      if (!box.checked) return;
+      active++;
+      if (box.dataset.filter === 'system') systems.add(box.value);
+      else if (box.dataset.filter === 'status') statuses.add(box.value);
+      else {
+        if (!tagFacets.has(box.dataset.facet)) {
+          tagFacets.set(box.dataset.facet, new Set());
+        }
+        tagFacets.get(box.dataset.facet).add(box.value);
+      }
+    });
+
     let visible = 0;
     cards.forEach((card) => {
-      const matchSystem = !systemSelect.value || card.dataset.system === systemSelect.value;
-      const matchKeyword = !keyword || card.dataset.search.toLowerCase().includes(keyword);
-      card.hidden = !(matchSystem && matchKeyword);
-      if (!card.hidden) visible++;
+      const cardTags = new Set(JSON.parse(card.dataset.tags || '[]'));
+      const match =
+        (systems.size === 0 || systems.has(card.dataset.system)) &&
+        (statuses.size === 0 || statuses.has(card.dataset.status)) &&
+        [...tagFacets.values()].every((keys) =>
+          [...keys].some((key) => cardTags.has(key))) &&
+        keywords.every((word) =>
+          card.dataset.search.toLowerCase().includes(word));
+      card.hidden = !match;
+      if (match) visible++;
     });
     empty.hidden = visible !== 0;
+    count.textContent = `${visible} / ${cards.length}件`;
+    badge.hidden = active === 0;
+    badge.textContent = active;
+    toggle.classList.toggle('is-active', active > 0);
+    // 閉じているグループでも選択数が分かるよう、ラベル横に出す
+    accordions.forEach((details) => {
+      const selected = details.querySelector(
+        ':scope > summary .filter-selected');
+      const n = details.querySelectorAll('input:checked').length;
+      selected.hidden = n === 0;
+      selected.textContent = n;
+    });
+    tabs.forEach((tab) => {
+      const tabPanel = panel.querySelector(
+        `[data-tab-panel="${tab.dataset.tab}"]`);
+      const selected = tab.querySelector('.filter-selected');
+      const n = tabPanel.querySelectorAll('input:checked').length;
+      selected.hidden = n === 0;
+      selected.textContent = n;
+    });
+    renderSelected();
   }
-  systemSelect.addEventListener('change', apply);
+
   search.addEventListener('input', apply);
+  checkboxes.forEach((box) => box.addEventListener('change', apply));
+  clear.addEventListener('click', () => {
+    search.value = '';
+    checkboxes.forEach((box) => { box.checked = false; });
+    apply();
+  });
 </script>
