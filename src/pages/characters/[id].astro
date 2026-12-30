@@ -12,6 +12,9 @@ export function getStaticPaths() {
   }));
 }
 const { pc, prev, next } = Astro.props;
+// システム固有タグは pc-links の下にラベルなしで羅列し、PC特徴タグはページ下部に表示する
+const systemTags = (pc.tags ?? []).filter((tag) => tag.kind === 'システム固有');
+const commonTags = (pc.tags ?? []).filter((tag) => tag.kind !== 'システム固有');
 ---
 <Layout title={`${pc.name} | PClog`}>
   <main class="pc-page">
@@ -34,6 +37,11 @@ const { pc, prev, next } = Astro.props;
       {pc.occupation && <> / {pc.occupation}</>}
       {pc.status && <> / {pc.status}</>}
     </p>
+    {systemTags.length > 0 && (
+      <p class="pc-system-tags">
+        {systemTags.map((tag) => tag.name).join(' / ')}
+      </p>
+    )}
     <div class="pc-body">
       <NotionBlocks blocks={pc.blocks} />
     </div>
@@ -45,8 +53,8 @@ const { pc, prev, next } = Astro.props;
         </ul>
       </section>
     )}
-    {pc.tags?.length > 0 && (
-      <p class="pc-tags">tag: {pc.tags.join(' / ')}</p>
+    {commonTags.length > 0 && (
+      <p class="pc-tags">tag: {commonTags.map((tag) => tag.name).join(' / ')}</p>
     )}
     <nav class="prev-next">
       {prev && <a class="prev" href={`/characters/${prev.fileId}/`}>← {prev.name}</a>}

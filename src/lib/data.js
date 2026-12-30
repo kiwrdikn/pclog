@@ -10,6 +10,36 @@ import links from '../data/links.json';
 
 export { pcs, played, own, rulebooks, site, updates, links };
 
+// タグは { name, kind, category, system } の形。
+// kind は「PC特徴」か「システム固有」。種別が空欄のタグは
+// システムの有無で振り分ける。古い生成データ（名前だけの文字列）にも寄せる。
+for (const pc of pcs) {
+  pc.tags = (pc.tags ?? []).map((tag) => {
+    const t = typeof tag === 'string'
+      ? { name: tag, kind: '', category: '', system: '' } : tag;
+    if (!t.kind) t.kind = t.system ? 'システム固有' : 'PC特徴';
+    return t;
+  });
+}
+
+// 同名タグが複数システムにあるので、同一性はシステム＋カテゴリ＋名前で決める
+export const tagKey = (tag) =>
+  JSON.stringify([tag.system ?? '', tag.category ?? '', tag.name]);
+
+// タグをカテゴリごとにまとめる（出現順を保持）。カテゴリ名は複数システムで
+// 共通利用されるため、グループ化キーはシステム＋カテゴリ。
+export function groupTags(tags) {
+  const groups = new Map();
+  for (const tag of tags) {
+    const key = JSON.stringify([tag.system ?? '', tag.category ?? '']);
+    if (!groups.has(key)) {
+      groups.set(key, { system: tag.system ?? '', category: tag.category ?? '', tags: [] });
+    }
+    groups.get(key).tags.push(tag);
+  }
+  return [...groups.values()];
+}
+
 // システム名 -> チップの色（Notion の select 色を少し落としたもの）
 export const SYSTEM_COLORS = {
   'CoC': '#8a5a44', 'N◎VA': '#b06a8a', '聖杯戦争TRPG': '#5b7fa6',

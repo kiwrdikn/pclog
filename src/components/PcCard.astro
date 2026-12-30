@@ -1,12 +1,14 @@
 ---
 // PC一覧のギャラリーカード。画像に名前とシステムを重ねる。
-import SystemChip from './SystemChip.astro';
-const { pc } = Astro.props;
-const searchText = [pc.name, pc.slug, pc.system].filter(Boolean).join(' ');
+// 絞り込み用のデータ（システム / 状況 / タグ / 検索テキスト）は data 属性で持つ。
+import { tagKey } from '../lib/data.js';
+const { pc, searchText } = Astro.props;
 ---
-<li 
+<li
   class="pc-card"
   data-system={pc.system}
+  data-status={pc.status ?? ''}
+  data-tags={JSON.stringify((pc.tags ?? []).map(tagKey))}
   data-search={searchText}
   style={pc.thumb ? { "--pc-thumb": `url("${pc.thumb}")` } : undefined}
 >

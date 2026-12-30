@@ -358,37 +358,283 @@ main {
 .pc-slug { color: var(--muted); font-size: .82rem; }
 
 // ---------- PC一覧 ----------
-.pc-tools {
+// 見出し行（右端にフィルターのアイコン）
+.pc-heading {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: 1rem;
-  
-}
+  margin: 0 0 1.4rem;
+  padding-bottom: .5rem;
+  border-bottom: 1px solid var(--line);
+  // 見出し下のピンクの短い線
+  background:
+    linear-gradient(var(--accent), var(--accent)) left bottom / 56px 2px no-repeat;
 
-.system-select,
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  color: var(--muted);
-  font-size: .85rem;
-
-  select,
-  input {
-    font: inherit;
-    padding: .35em .8em;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--text);
-    height: 1.8rem;
-    &:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  h2 {
+    font-family: var(--serif);
+    font-size: 1.7rem;
+    letter-spacing: .05em;
+    margin: 0;
   }
 }
 
-.pc-count { color: var(--muted); font-size: .85rem; margin: 1rem 0 0; }
+.pc-filter-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  &:hover, &[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .pc-filter-badge {
+    position: absolute;
+    top: -.35rem;
+    right: -.35rem;
+    min-width: 1.1rem;
+    padding: 0 .25rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: .68rem;
+    line-height: 1.1rem;
+    text-align: center;
+  }
+}
+
+// フィルターアイコンで開く検索・絞り込みパネル
+// 検索欄の下に「システム / PC特徴 / システム固有」のタブを置き、
+// 中身は左ラベル／右選択肢の2カラムで省略表示する
+.pc-filter-panel {
+  --filter-label: 8.5rem;
+  padding: .1rem 0 .9rem;
+  border-bottom: 1px solid var(--line);
+
+  @media (max-width: $breakpoint) { --filter-label: 6.5rem; }
+}
+
+.pc-filter-head {
+  display: grid;
+  grid-template-columns: var(--filter-label) 1fr;
+  gap: .4rem 1rem;
+  align-items: center;
+  margin-bottom: .6rem;
+}
+
+.filter-tabs {
+  display: flex;
+  gap: 1.4rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: .4em;
+  font: inherit;
+  font-size: .9rem;
+  letter-spacing: .06em;
+  padding: .35rem .1rem;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  &:hover { color: var(--accent); }
+  &[aria-selected="true"] {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
+
+.filter-tab-panel { padding-top: .65rem; }
+
+// ラベル／選択肢の行
+.filter-group {
+  display: grid;
+  grid-template-columns: var(--filter-label) 1fr;
+  gap: .35rem 1rem;
+  align-items: start;
+  margin: 0;
+  + .filter-group { margin-top: .5rem; }
+}
+
+// システム固有タブではシステム名を縦に並べ、
+// 開いたシステムは左システム名／右カテゴリ別タグの2カラムにする
+.filter-system {
+  margin: 0;
+  + .filter-system { margin-top: .35rem; }
+
+  &[open] {
+    display: grid;
+    grid-template-columns: var(--filter-label) 1fr;
+    gap: .4rem 1rem;
+    align-items: start;
+    padding: .25rem 0 .45rem;
+  }
+}
+
+.filter-label,
+.filter-group h3,
+.filter-system > summary {
+  font-size: .85rem;
+  letter-spacing: .08em;
+  color: var(--muted);
+  margin: 0;
+  padding: .2rem 0;
+  border-left: none;
+}
+
+// 開閉式のラベル（三角形は文字色と同じで小さめ）
+.filter-system > summary {
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  cursor: pointer;
+  list-style: none;
+  &::-webkit-details-marker { display: none; }
+  &::before {
+    content: "▶";
+    font-size: .6em;
+    color: inherit;
+    transition: transform .15s ease;
+  }
+  &:hover { color: var(--accent); }
+}
+.filter-system[open] > summary::before { transform: rotate(90deg); }
+
+// 閉じていても選択数が分かるようラベル横に出す
+.filter-selected {
+  color: var(--accent);
+  font-size: .75rem;
+  letter-spacing: 0;
+}
+
+.pc-filter-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+  min-width: 0;
+}
+
+// 選択中の条件チップとフリーワード入力を同じ枠に入れる
+.search-field {
+  flex: 1 1 14rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem;
+  min-width: 0;
+  padding: .25rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  &:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  input {
+    flex: 1 1 6rem;
+    min-width: 0;
+    font: inherit;
+    font-size: .85rem;
+    padding: .15em .2em;
+    border: none;
+    background: none;
+    color: var(--text);
+    &:focus { outline: none; }
+  }
+}
+
+.selected-chips {
+  display: contents;
+}
+
+.selected-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  font: inherit;
+  font-size: .8rem;
+  line-height: 1.5;
+  padding: .05em .55em;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  cursor: pointer;
+  span { color: var(--accent); }
+  &:hover { text-decoration: line-through; }
+}
+
+.pc-count { color: var(--muted); font-size: .85rem; margin: 0; }
+
+.pc-filter-clear {
+  font: inherit;
+  font-size: .85rem;
+  padding: .25em .9em;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  &:hover { color: var(--accent); border-color: var(--accent); }
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  padding-top: .1rem;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .12em .65em .12em .45em;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: .85rem;
+  line-height: 1.55;
+  cursor: pointer;
+
+  input {
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .filter-count { color: var(--muted); font-size: .75rem; }
+  &:hover { border-color: var(--accent); }
+  &:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  &:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
+
+// システム固有タグはシステムごとに折りたたむ（左がシステム名、右がカテゴリ別タグ）。
+// 中のカテゴリは開閉せず、開いたらラベルとタグがそのまま出る
+.filter-system {
+  // システム固有タブ内はカテゴリ名ラベルなしでチップだけ並べる
+  // （カテゴリの区切りは絞り込みの単位としてだけ使う）
+  .filter-system-groups { min-width: 0; }
+  .filter-group {
+    // ラベル列のない1カラムにして、チップを横に流す
+    display: block;
+    margin: 0;
+    + .filter-group { margin-top: .45rem; }
+  }
+}
 .pc-empty { color: var(--muted); padding: 2rem 0; }
 
 .pc-grid {
@@ -539,6 +785,21 @@ main {
 }
 
 .pc-links {
+  margin: 0 0 1.5rem;
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid var(--line);
+  font-size: .9rem;
+
+  // システム固有タグが続くときは区切り線をそちらの下へ回す
+  &:has(+ .pc-system-tags) {
+    margin-bottom: .35rem;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+}
+
+// システム固有タグ（pc-links の下、ラベルなしの羅列）
+.pc-system-tags {
   margin: 0 0 1.5rem;
   padding-bottom: 1.2rem;
   border-bottom: 1px solid var(--line);

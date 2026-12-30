@@ -288,10 +288,21 @@ async function fetchFromApi(token) {
     { property: 'Published', checkbox: { equals: true } },
     [{ timestamp: 'created_time', direction: 'descending' }]);
   const tagPages = await queryAll(notion, DATA_SOURCES.tags);
-  const tagName = new Map(tagPages.map((page) => [
-    page.id.replaceAll('-', ''),
-    plain(Object.values(page.properties).find((p) => p.type === 'title')?.title),
-  ]));
+  // 「非公開」チェック済みのタグは存在しないものとして扱う（表示・検索とも対象外）。
+  // タグの同一性は名前だけでは決まらない（同名タグが複数システムにある）ので、
+  // 種別（PC特徴 / システム固有）とカテゴリとシステムも一緒に持つ。
+  const tagById = new Map(tagPages
+    .filter((page) => !prop(page, '非公開')?.checkbox)
+    .map((page) => [
+      page.id.replaceAll('-', ''),
+      {
+        name: plain(Object.values(page.properties)
+          .find((p) => p.type === 'title')?.title),
+        kind: propText(page, '種別'),
+        category: propText(page, 'カテゴリ'),
+        system: propText(page, 'システム'),
+      },
+    ]));
   const pcs = [];
   for (const page of pcPages) {
     const id = page.id.replaceAll('-', '');
@@ -312,7 +323,7 @@ async function fetchFromApi(token) {
       occupation: propText(page, '職業'),
       status: propText(page, '状況'),
       tags: (prop(page, 'tag')?.relation ?? [])
-        .map((r) => tagName.get(r.id.replaceAll('-', ''))).filter(Boolean),
+        .map((r) => tagById.get(r.id.replaceAll('-', ''))).filter(Boolean),
       createdAt: page.created_time,
       blocks: await fetchBlocks(notion, page.id),
     });
